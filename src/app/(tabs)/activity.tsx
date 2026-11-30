@@ -3,12 +3,16 @@ import { SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
+import { TransferRow } from '../../components/TransferList';
 import { TxnRow } from '../../components/TxnRow';
 import { Chip } from '../../components/ui';
 import { dayLabel, money } from '../../lib/format';
 import { useStore } from '../../lib/store';
 import { colors, shadow } from '../../lib/theme';
-import { Txn } from '../../lib/types';
+import { describe } from '../../lib/transfers';
+import { Transfer, Txn } from '../../lib/types';
+
+type Row = { t: Txn; x?: undefined } | { x: Transfer; t?: undefined };
 
 type F = 'all' | 'in' | 'out';
 
@@ -18,6 +22,8 @@ export default function Activity() {
   const cats = useStore((s) => s.categories);
   const accts = useStore((s) => s.accounts);
   const month = useStore((s) => s.month);
+  const transfers = useStore((s) => s.transfers);
+  const items = useStore((s) => s.worthItems);
   const [q, setQ] = useState('');
   const [f, setF] = useState<F>('all');
 
@@ -32,14 +38,24 @@ export default function Activity() {
         return `${t.desc} ${c} ${t.note ?? ''}`.toLowerCase().includes(needle);
       })
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-    const map = new Map<string, Txn[]>();
-    for (const t of list) map.set(t.date, [...(map.get(t.date) ?? []), t]);
-    return [...map.entries()].map(([date, data]) => ({
-      date,
-      data,
-      net: data.reduce((a, t) => a + (t.direction === 'in' ? t.amount : -t.amount), 0),
-    }));
-  }, [txns, cats, month, q, f]);
+    // Payments and transfers show alongside, but never count toward money in or out.
+    const moves =
+      f === 'all'
+        ? transfers
+            .filter((x) => (needle ? true : x.date.startsWith(month)))
+            .filter((x) => !needle || `${describe(x, accts, items)} payment transfer`.toLowerCase().includes(needle))
+        : [];
+    const map = new Map<string, Row[]>();
+    for (const t of list) map.set(t.date, [...(map.get(t.date) ?? []), { t }]);
+    for (const x of moves) map.set(x.date, [...(map.get(x.date) ?? []), { x }]);
+    return [...map.entries()]
+      .sort((a, b) => (a[0] < b[0] ? 1 : -1))
+      .map(([date, data]) => ({
+        date,
+        data,
+        net: data.reduce((a, r) => a + (r.t ? (r.t.direction === 'in' ? r.t.amount : -r.t.amount) : 0), 0),
+      }));
+  }, [txns, cats, month, q, f, transfers, accts, items]);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 12 }}>
@@ -62,7 +78,7 @@ export default function Activity() {
       </View>
       <SectionList
         sections={sections}
-        keyExtractor={(t) => t.id}
+        keyExtractor={(r) => (r.t ? r.t.id : `x-${r.x!.id}`)}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
         renderSectionHeader={({ section }) => (
@@ -80,7 +96,11 @@ export default function Activity() {
               index > 0 && { borderTopWidth: 1, borderTopColor: colors.line },
             ]}
           >
-            <TxnRow t={item} cat={cats.find((c) => c.id === item.categoryId)} acct={accts.find((a) => a.id === item.accountId)} />
+            {item.t ? (
+              <TxnRow t={item.t} cat={cats.find((c) => c.id === item.t!.categoryId)} acct={accts.find((a) => a.id === item.t!.accountId)} />
+            ) : (
+              <TransferRow t={item.x!} first />
+            )}
           </View>
         )}
         ListEmptyComponent={

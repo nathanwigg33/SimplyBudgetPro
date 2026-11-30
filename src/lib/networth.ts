@@ -1,4 +1,4 @@
-import { Account, AssetGroup, DebtGroup, RetirementKind, RetirementPlan, Txn, WorthGroup, WorthItem } from './types';
+import { Account, AssetGroup, DebtGroup, MoneyRef, RetirementKind, RetirementPlan, Transfer, Txn, WorthGroup, WorthItem } from './types';
 
 export type Access = 'now' | 'soon' | 'locked';
 
@@ -50,8 +50,29 @@ export function accountHasBalance(a: Account) {
   return typeof a.balance === 'number';
 }
 
+const sameRef = (a: MoneyRef, b: MoneyRef) => a.type === b.type && a.id === b.id;
+
+/**
+ * How much transfers have changed something since its balance was last typed in.
+ * Money in raises an asset and lowers a debt; money out does the opposite.
+ */
+export function transferDelta(ref: MoneyRef, debt: boolean, since: number | undefined, transfers: Transfer[]) {
+  let d = 0;
+  for (const t of transfers) {
+    if (since !== undefined && t.createdAt <= since) continue;
+    if (sameRef(t.to, ref)) d += debt ? -t.amount : t.amount;
+    if (sameRef(t.from, ref)) d += debt ? t.amount : -t.amount;
+  }
+  return d;
+}
+
+export function itemValue(i: WorthItem, transfers: Transfer[]) {
+  const v = i.value + transferDelta({ type: 'item', id: i.id }, isDebt(i.group), i.updatedAt, transfers);
+  return Math.round(v * 100) / 100;
+}
+
 /** Current balance of a budget account: its saved balance, moved by every transaction logged after that date. */
-export function accountBalance(a: Account, txns: Txn[]) {
+export function accountBalance(a: Account, txns: Txn[], transfers: Transfer[] = []) {
   if (typeof a.balance !== 'number') return 0;
   const asOf = a.balanceAsOf ?? '0000-00-00';
   const seen = a.balanceSeen ? new Set(a.balanceSeen) : undefined;
@@ -65,6 +86,7 @@ export function accountBalance(a: Account, txns: Txn[]) {
     // For a card, spending raises what you owe and refunds/payments lower it.
     b += accountIsDebt(a) ? -inflow : inflow;
   }
+  b += transferDelta({ type: 'account', id: a.id }, accountIsDebt(a), a.balanceSetAt, transfers);
   return Math.round(b * 100) / 100;
 }
 
@@ -79,13 +101,13 @@ export interface WorthLine {
   updated?: string;
 }
 
-export function worthLines(accounts: Account[], items: WorthItem[], txns: Txn[]): WorthLine[] {
+export function worthLines(accounts: Account[], items: WorthItem[], txns: Txn[], transfers: Transfer[] = []): WorthLine[] {
   const fromAccounts: WorthLine[] = accounts
     .filter((a) => accountHasBalance(a) && !a.hideFromNetWorth)
     .map((a) => ({
       key: `a:${a.id}`,
       name: a.name,
-      value: accountBalance(a, txns),
+      value: accountBalance(a, txns, transfers),
       debt: accountIsDebt(a),
       group: accountIsDebt(a) ? 'creditCard' : 'cash',
       accountId: a.id,
@@ -93,7 +115,7 @@ export function worthLines(accounts: Account[], items: WorthItem[], txns: Txn[])
   const fromItems: WorthLine[] = items.map((i) => ({
     key: `i:${i.id}`,
     name: i.name,
-    value: i.value,
+    value: itemValue(i, transfers),
     debt: isDebt(i.group),
     group: i.group,
     item: i,

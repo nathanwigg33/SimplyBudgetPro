@@ -1,0 +1,262 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Icon } from '../components/Icon';
+import { Button, Chip, confirmAction, Tap, tap } from '../components/ui';
+import { money, toISO } from '../lib/format';
+import { useStore } from '../lib/store';
+import { colors } from '../lib/theme';
+import { kindLabel, MoneyOption, moneyOptions, refKey, sourcesFor, targetsFor } from '../lib/transfers';
+import { TransferKind } from '../lib/types';
+
+function num(s: string) {
+  const n = parseFloat(s.replace(/[$,]/g, ''));
+  return isNaN(n) ? undefined : Math.round(n * 100) / 100;
+}
+
+export default function TransferScreen() {
+  const params = useLocalSearchParams<{ id?: string; kind?: TransferKind; to?: string; from?: string }>();
+  const accounts = useStore((s) => s.accounts);
+  const items = useStore((s) => s.worthItems);
+  const txns = useStore((s) => s.txns);
+  const transfers = useStore((s) => s.transfers);
+  const save = useStore((s) => s.saveTransfer);
+  const del = useStore((s) => s.deleteTransfer);
+  const existing = params.id ? transfers.find((t) => t.id === params.id) : undefined;
+
+  // Balances as they'd be without this transfer, so the before → after preview is right when editing.
+  const others = useMemo(() => transfers.filter((t) => t.id !== existing?.id), [transfers, existing?.id]);
+  const opts = useMemo(() => moneyOptions(accounts, items, txns, others), [accounts, items, txns, others]);
+
+  const [kind, setKind] = useState<TransferKind>(existing?.kind ?? params.kind ?? 'card');
+  const targets = targetsFor(kind, opts);
+  // Default to the bank used last time (most people pay everything from one account).
+  const recent = [...transfers].sort((a, b) => b.createdAt - a.createdAt);
+  const lastFrom = (recent.find((t) => t.kind === kind) ?? recent.find((t) => t.kind !== 'move'))?.from;
+  const [toKey, setToKey] = useState<string | undefined>(existing ? refKey(existing.to) : (params.to ?? (targets.length === 1 ? targets[0].key : undefined)));
+  const to = opts.find((o) => o.key === toKey);
+  const sources = sourcesFor(kind, opts, to?.ref);
+  const defaultFrom = params.from ?? (lastFrom && sources.some((o) => o.key === refKey(lastFrom)) ? refKey(lastFrom) : sources.length === 1 ? sources[0].key : undefined);
+  const [fromKey, setFromKey] = useState<string | undefined>(existing ? refKey(existing.from) : defaultFrom);
+  const from = sources.find((o) => o.key === fromKey);
+
+  const debtTarget = kind !== 'move';
+  const [mode, setMode] = useState<'paid' | 'left'>('paid');
+  const [amt, setAmt] = useState(existing ? String(existing.amount) : '');
+  const [date, setDate] = useState(existing?.date ?? toISO(new Date()));
+  const today = toISO(new Date());
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  const yesterday = toISO(y);
+
+  const typed = num(amt);
+  const amount = typed === undefined ? undefined : mode === 'left' && to ? Math.round((to.value - typed) * 100) / 100 : typed;
+  const ok = !!to && !!from && amount !== undefined && amount > 0;
+
+  function switchKind(k: TransferKind) {
+    setKind(k);
+    const t = targetsFor(k, opts);
+    const toK = t.length === 1 ? t[0].key : undefined;
+    setToKey(toK);
+    const src = sourcesFor(k, opts, opts.find((o) => o.key === toK)?.ref);
+    const last = (recent.find((x) => x.kind === k) ?? recent.find((x) => x.kind !== 'move'))?.from;
+    setFromKey(last && src.some((o) => o.key === refKey(last)) ? refKey(last) : src.length === 1 ? src[0].key : undefined);
+    setMode('paid');
+    setAmt('');
+  }
+
+  function onSave() {
+    if (!ok) return;
+    save({ id: existing?.id, kind, date, amount: amount!, from: from!.ref, to: to!.ref });
+    tap('success');
+    router.back();
+  }
+
+  function picker(list: MoneyOption[], sel: string | undefined, onPick: (k: string) => void, owed: boolean) {
+    return (
+      <View style={styles.pickList}>
+        {list.map((o, i) => (
+          <Tap key={o.key} onPress={() => onPick(o.key)} style={[styles.pick, i > 0 && styles.divider]}>
+            <Text style={styles.pickEmoji}>{o.emoji}</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.pickName} numberOfLines={1}>
+                {o.name}
+              </Text>
+              <Text style={styles.pickSub}>{owed ? `You owe ${money(o.value, { cents: true })}` : `${money(o.value, { cents: true })} available`}</Text>
+            </View>
+            <View style={[styles.radio, sel === o.key && styles.radioOn]}>{sel === o.key && <View style={styles.radioDot} />}</View>
+          </Tap>
+        ))}
+      </View>
+    );
+  }
+
+  const toAfter = to && amount !== undefined ? Math.round((debtTarget ? to.value - amount : to.value + amount) * 100) / 100 : undefined;
+  const fromAfter = from && amount !== undefined ? Math.round((from.value - amount) * 100) / 100 : undefined;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={styles.top}>
+        <Tap onPress={() => router.back()} style={styles.iconBtn}>
+          <Icon name="close" size={20} color={colors.ink} />
+        </Tap>
+        <Text style={styles.title}>{existing ? 'Edit payment' : kindLabel[kind].title}</Text>
+        {existing ? (
+          <Tap
+            onPress={() =>
+              confirmAction('Undo this payment?', 'Both balances go back to what they were before it.', 'Undo', () => {
+                del(existing.id);
+                router.back();
+              })
+            }
+            style={styles.iconBtn}
+          >
+            <Text style={{ fontSize: 16 }}>↩︎</Text>
+          </Tap>
+        ) : (
+          <View style={{ width: 40 }} />
+        )}
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 50 }} keyboardShouldPersistTaps="handled">
+        {!existing && (
+          <View style={styles.seg}>
+            {(['card', 'loan', 'move'] as TransferKind[]).map((k) => (
+              <Tap key={k} onPress={() => switchKind(k)} style={[styles.segBtn, kind === k && styles.segOn]}>
+                <Text style={[styles.segText, kind === k && { color: colors.brand }]}>{k === 'card' ? 'Card' : k === 'loan' ? 'Loan' : 'Move'}</Text>
+              </Tap>
+            ))}
+          </View>
+        )}
+
+        <Text style={styles.label}>{kind === 'card' ? 'Which card?' : kind === 'loan' ? 'Which loan?' : 'Move money into'}</Text>
+        {targets.length ? (
+          picker(targets, toKey, (k) => {
+            setToKey(k);
+            if (k === fromKey) setFromKey(undefined);
+          }, debtTarget)
+        ) : (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>
+              {kind === 'card'
+                ? 'No credit cards with a balance yet. Add the amount you owe on a card under You → Accounts, or on the Worth tab under “I owe it”.'
+                : kind === 'loan'
+                  ? 'No loans yet. Add one on the Worth tab under “I owe it” (car loan, mortgage, student loan…).'
+                  : 'Add a balance to at least two bank accounts first.'}
+            </Text>
+          </View>
+        )}
+
+        <Text style={styles.label}>{kind === 'move' ? 'Take it from' : 'Paid from'}</Text>
+        {sources.length ? (
+          picker(sources, fromKey, setFromKey, false)
+        ) : (
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>Add a balance to your bank account first (You → Accounts → tap the account → Current balance).</Text>
+          </View>
+        )}
+
+        {debtTarget && (
+          <View style={[styles.seg, { marginTop: 22 }]}>
+            <Tap onPress={() => (setMode('paid'), setAmt(''))} style={[styles.segBtn, mode === 'paid' && styles.segOn]}>
+              <Text style={[styles.segText, mode === 'paid' && { color: colors.brand }]}>Amount I paid</Text>
+            </Tap>
+            <Tap onPress={() => (setMode('left'), setAmt(''))} style={[styles.segBtn, mode === 'left' && styles.segOn]}>
+              <Text style={[styles.segText, mode === 'left' && { color: colors.brand }]}>New balance</Text>
+            </Tap>
+          </View>
+        )}
+        <Text style={styles.label}>{!debtTarget ? 'Amount' : mode === 'paid' ? 'How much did you pay?' : `What do you owe now${to ? ` on ${to.name}` : ''}?`}</Text>
+        <TextInput value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.faint} style={styles.amount} />
+        {debtTarget && to && to.value > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 }}>
+            <Chip
+              label={`Paid in full · ${money(to.value, { cents: true })}`}
+              active={mode === 'paid' && typed === to.value}
+              onPress={() => (setMode('paid'), setAmt(String(to.value)))}
+              color={colors.good}
+            />
+            {!!to.payment && (
+              <Chip
+                label={`Monthly payment · ${money(to.payment, { cents: true })}`}
+                active={mode === 'paid' && typed === to.payment}
+                onPress={() => (setMode('paid'), setAmt(String(to.payment)))}
+                color={colors.ink}
+              />
+            )}
+          </View>
+        )}
+
+        <Text style={styles.label}>When</Text>
+        <View style={{ flexDirection: 'row' }}>
+          <Chip label="Today" active={date === today} onPress={() => setDate(today)} color={colors.ink} />
+          <Chip label="Yesterday" active={date === yesterday} onPress={() => setDate(yesterday)} color={colors.ink} />
+          {date !== today && date !== yesterday && <Chip label={date} active onPress={() => {}} color={colors.ink} />}
+        </View>
+
+        {to && from && amount !== undefined && amount > 0 && (
+          <View style={styles.preview}>
+            <Text style={styles.previewHead}>
+              {kind === 'move' ? 'Moving' : 'Paying'} {money(amount, { cents: true })}
+            </Text>
+            <View style={styles.pRow}>
+              <Text style={styles.pName} numberOfLines={1}>
+                {to.emoji} {to.name}
+              </Text>
+              <Text style={styles.pVal}>
+                {money(to.value, { cents: true })} → <Text style={{ color: colors.good, fontWeight: '800' }}>{money(toAfter!, { cents: true })}</Text>
+                {debtTarget ? ' owed' : ''}
+              </Text>
+            </View>
+            <View style={styles.pRow}>
+              <Text style={styles.pName} numberOfLines={1}>
+                {from.emoji} {from.name}
+              </Text>
+              <Text style={styles.pVal}>
+                {money(from.value, { cents: true })} → <Text style={{ fontWeight: '800', color: colors.ink }}>{money(fromAfter!, { cents: true })}</Text>
+              </Text>
+            </View>
+            {debtTarget && toAfter! < 0 && <Text style={styles.warn}>That’s more than you owe, so {to.name} would show a credit of {money(-toAfter!, { cents: true })}.</Text>}
+            {fromAfter! < 0 && <Text style={styles.warn}>This would take {from.name} below $0.</Text>}
+            <Text style={styles.previewNote}>Doesn’t count as spending. The purchases already did.</Text>
+          </View>
+        )}
+        {mode === 'left' && amount !== undefined && amount <= 0 && to && (
+          <Text style={[styles.warn, { marginTop: 14 }]}>That’s not lower than what you owe now ({money(to.value, { cents: true })}).</Text>
+        )}
+
+        <Button label={existing ? 'Save changes' : kind === 'move' ? 'Move money' : 'Record payment'} onPress={onSave} style={{ marginTop: 22, opacity: ok ? 1 : 0.4 }} />
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14 },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 17, fontWeight: '700', color: colors.ink },
+  seg: { flexDirection: 'row', backgroundColor: colors.track, borderRadius: 16, padding: 4 },
+  segBtn: { flex: 1, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: colors.card, boxShadow: '0px 2px 8px rgba(26,24,80,0.08)' } as any,
+  segText: { fontSize: 14, fontWeight: '700', color: colors.sub },
+  label: { fontSize: 13, fontWeight: '700', color: colors.sub, marginTop: 22, marginBottom: 8, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.6 },
+  pickList: { backgroundColor: colors.card, borderRadius: 18, paddingHorizontal: 14 },
+  pick: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
+  divider: { borderTopWidth: 1, borderTopColor: colors.line },
+  pickEmoji: { fontSize: 22, width: 36 },
+  pickName: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  pickSub: { fontSize: 13, color: colors.sub, marginTop: 2 },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  radioOn: { borderColor: colors.brand },
+  radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: colors.brand },
+  empty: { backgroundColor: colors.warnBg, borderRadius: 16, padding: 14 },
+  emptyText: { fontSize: 14, color: colors.ink, lineHeight: 20 },
+  amount: { backgroundColor: colors.card, borderRadius: 16, height: 60, paddingHorizontal: 16, fontSize: 26, fontWeight: '800', color: colors.ink, outlineStyle: 'none' } as any,
+  preview: { backgroundColor: colors.card, borderRadius: 18, padding: 16, marginTop: 22 },
+  previewHead: { fontSize: 16, fontWeight: '800', color: colors.ink, marginBottom: 6 },
+  pRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, gap: 10 },
+  pName: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.ink },
+  pVal: { fontSize: 14, color: colors.sub },
+  warn: { fontSize: 13, color: colors.warn, fontWeight: '600', marginTop: 8, lineHeight: 18 },
+  previewNote: { fontSize: 12, color: colors.faint, marginTop: 8 },
+});

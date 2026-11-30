@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
 import { Bar, Card, EmojiBadge, Pill, SectionTitle, Tap } from '../../components/ui';
+import { TransferList } from '../../components/TransferList';
 import { WorthChart } from '../../components/WorthChart';
 import { money, toISO } from '../../lib/format';
 import {
@@ -31,11 +32,12 @@ export default function Worth() {
   const accounts = useStore((s) => s.accounts);
   const items = useStore((s) => s.worthItems);
   const txns = useStore((s) => s.txns);
+  const transfers = useStore((s) => s.transfers);
   const snapshots = useStore((s) => s.snapshots);
   const plan = useStore((s) => s.retirement);
   const setPlan = useStore((s) => s.setRetirement);
 
-  const lines = useMemo(() => worthLines(accounts, items, txns), [accounts, items, txns]);
+  const lines = useMemo(() => worthLines(accounts, items, txns, transfers), [accounts, items, txns, transfers]);
   const sum = useMemo(() => summarize(lines), [lines]);
   const missing = accounts.filter((a) => !accountHasBalance(a));
 
@@ -48,7 +50,7 @@ export default function Worth() {
   const deltaLabel = base && base.date <= cut ? 'in the last 30 days' : 'since you started';
 
   const retire = items.filter((i) => i.group === 'retirement');
-  const retireTotal = retire.reduce((a, i) => a + i.value, 0);
+  const retireTotal = lines.filter((l) => l.group === 'retirement').reduce((a, l) => a + l.value, 0);
   const retireYou = retire.reduce((a, i) => a + (i.monthlyYou ?? 0), 0);
   const retireEmp = retire.reduce((a, i) => a + (i.monthlyEmployer ?? 0), 0);
   const proj = projectRetirement(retireTotal, retireYou + retireEmp, plan);
@@ -149,9 +151,25 @@ export default function Worth() {
             </Tap>
           </Card>
         ) : (
-          <Card>
-            <WorthChart snapshots={snapshots} current={sum.net} />
-          </Card>
+          <>
+            <Card>
+              <WorthChart snapshots={snapshots} current={sum.net} />
+            </Card>
+            <View style={styles.actions}>
+              {(
+                [
+                  ['card', '💳', 'Pay a card'],
+                  ['loan', '🏦', 'Pay a loan'],
+                  ['move', '↔️', 'Move money'],
+                ] as const
+              ).map(([k, e, l]) => (
+                <Tap key={k} onPress={() => router.push({ pathname: '/transfer', params: { kind: k } })} style={styles.action}>
+                  <Text style={{ fontSize: 22 }}>{e}</Text>
+                  <Text style={styles.actionText}>{l}</Text>
+                </Tap>
+              ))}
+            </View>
+          </>
         )}
 
         {missing.length > 0 && (
@@ -335,6 +353,14 @@ export default function Worth() {
               What you owe
             </SectionTitle>
             {debtsByGroup.length ? debtsByGroup.map((g) => groupBlock(g, true)) : <Text style={styles.none}>No debts added 🎉</Text>}
+
+            {transfers.length > 0 && (
+              <>
+                <SectionTitle>Payments & transfers</SectionTitle>
+                <TransferList limit={8} />
+                <Text style={[styles.none, { marginTop: 8, fontSize: 12 }]}>Tap one to edit or undo it.</Text>
+              </>
+            )}
           </>
         )}
       </View>
@@ -356,6 +382,9 @@ const styles = StyleSheet.create({
   splitVal: { color: '#fff', fontSize: 20, fontWeight: '800', marginTop: 2, letterSpacing: -0.4 },
   body: { paddingHorizontal: 20, marginTop: -18 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, gap: 6 },
+  actions: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  action: { flex: 1, backgroundColor: colors.card, borderRadius: 18, paddingVertical: 14, alignItems: 'center', gap: 4 },
+  actionText: { fontSize: 13, fontWeight: '700', color: colors.ink },
   divider: { borderTopWidth: 1, borderTopColor: colors.line },
   rowTitle: { fontSize: 15, fontWeight: '600', color: colors.ink },
   rowSub: { fontSize: 13, color: colors.sub, marginTop: 2 },

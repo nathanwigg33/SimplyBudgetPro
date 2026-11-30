@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { monthKey, toISO, uid } from './format';
 import { summarize, worthLines } from './networth';
 import { starterAccounts, starterCategories } from './seed';
-import { Account, Category, RetirementPlan, Txn, WorthItem, WorthSnapshot } from './types';
+import { Account, Category, RetirementPlan, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
 
 interface State {
   onboarded: boolean; // false until the person finishes setup (or restores a backup)
@@ -16,6 +16,7 @@ interface State {
   month: string; // month being viewed, YYYY-MM
   hydrated: boolean;
   worthItems: WorthItem[];
+  transfers: Transfer[];
   snapshots: WorthSnapshot[];
   retirement: RetirementPlan;
 
@@ -28,7 +29,10 @@ interface State {
   deleteCategory: (id: string) => void;
   saveAccount: (a: Omit<Account, 'id'> & { id?: string }) => void;
   deleteAccount: (id: string) => void;
-  saveWorthItem: (i: Omit<WorthItem, 'id' | 'updated'> & { id?: string }) => void;
+  /** reanchor: the value was typed in just now (default). False keeps the old anchor so past transfers still count. */
+  saveWorthItem: (i: Omit<WorthItem, 'id' | 'updated' | 'updatedAt'> & { id?: string; reanchor?: boolean }) => void;
+  saveTransfer: (t: Omit<Transfer, 'id' | 'createdAt'> & { id?: string }) => void;
+  deleteTransfer: (id: string) => void;
   deleteWorthItem: (id: string) => void;
   setRetirement: (p: Partial<RetirementPlan>) => void;
   clearSamples: () => void;
@@ -40,6 +44,7 @@ interface State {
     txns: Txn[];
     warnAt?: number;
     worthItems?: WorthItem[];
+    transfers?: Transfer[];
     snapshots?: WorthSnapshot[];
     retirement?: RetirementPlan;
   }) => void;
@@ -60,6 +65,7 @@ const blank = () => ({
   txns: [] as Txn[],
   month: monthKey(new Date()),
   worthItems: [] as WorthItem[],
+  transfers: [] as Transfer[],
   snapshots: [] as WorthSnapshot[],
   retirement: { retireAge: 65, growth: 7 } as RetirementPlan,
 });
@@ -81,7 +87,19 @@ export const useStore = create<State>()(
       deleteCategory: (id) => set((s) => ({ categories: s.categories.filter((c) => c.id !== id) })),
       saveAccount: (a) => set((s) => ({ accounts: upsert(s.accounts, a) })),
       deleteAccount: (id) => set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) })),
-      saveWorthItem: (i) => set((s) => ({ worthItems: upsert(s.worthItems, { ...i, updated: toISO(new Date()) }) })),
+      saveWorthItem: ({ reanchor = true, ...i }) =>
+        set((s) => {
+          const old = i.id ? s.worthItems.find((x) => x.id === i.id) : undefined;
+          const anchor = reanchor || !old ? { updated: toISO(new Date()), updatedAt: Date.now() } : { updated: old.updated, updatedAt: old.updatedAt };
+          return { worthItems: upsert(s.worthItems, { ...i, ...anchor }) };
+        }),
+      saveTransfer: (t) =>
+        set((s) => {
+          const old = t.id ? s.transfers.find((x) => x.id === t.id) : undefined;
+          // Editing keeps its original time so it still counts against the same balances.
+          return { transfers: upsert(s.transfers, { ...t, createdAt: old?.createdAt ?? Date.now() }) };
+        }),
+      deleteTransfer: (id) => set((s) => ({ transfers: s.transfers.filter((t) => t.id !== id) })),
       deleteWorthItem: (id) => set((s) => ({ worthItems: s.worthItems.filter((i) => i.id !== id) })),
       setRetirement: (p) => set((s) => ({ retirement: { ...s.retirement, ...p } })),
       clearSamples: () => set((s) => ({ txns: s.txns.filter((t) => !t.sample) })),
@@ -94,6 +112,7 @@ export const useStore = create<State>()(
           accounts: d.accounts,
           txns: d.txns,
           worthItems: d.worthItems ?? [],
+          transfers: d.transfers ?? [],
           snapshots: d.snapshots ?? [],
           retirement: d.retirement ?? s.retirement,
           month: monthKey(new Date()),
@@ -121,7 +140,7 @@ export const useStore = create<State>()(
  */
 function recordSnapshot(s: State) {
   if (!s.hydrated) return;
-  const lines = worthLines(s.accounts, s.worthItems, s.txns);
+  const lines = worthLines(s.accounts, s.worthItems, s.txns, s.transfers);
   const last = s.snapshots[s.snapshots.length - 1];
   if (lines.length === 0 && !last) return;
   const { assets, debts } = summarize(lines);

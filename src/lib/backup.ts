@@ -17,6 +17,7 @@ export function makeBackup() {
     accounts: s.accounts,
     txns: s.txns,
     worthItems: s.worthItems,
+    transfers: s.transfers,
     snapshots: s.snapshots,
     retirement: s.retirement,
   });
@@ -42,6 +43,7 @@ export function parseBackup(text: string) {
     accounts: any[];
     txns: any[];
     worthItems?: any[];
+    transfers?: any[];
     snapshots?: any[];
     retirement?: any;
     savedAt?: string;

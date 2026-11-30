@@ -3,7 +3,8 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { Button, Chip, confirmAction, Tap } from '../components/ui';
-import { assetGroups, debtGroups, groupMeta, isDebt, retirementKinds } from '../lib/networth';
+import { TransferList } from '../components/TransferList';
+import { assetGroups, debtGroups, groupMeta, isDebt, itemValue, retirementKinds } from '../lib/networth';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
 import { RetirementKind, WorthGroup } from '../lib/types';
@@ -36,11 +37,15 @@ export default function AssetEditor() {
   const save = useStore((s) => s.saveWorthItem);
   const del = useStore((s) => s.deleteWorthItem);
   const existing = params.id ? items.find((i) => i.id === params.id) : undefined;
+  const transfers = useStore((s) => s.transfers);
+  const live = existing ? itemValue(existing, transfers) : undefined; // includes payments made since it was last updated
 
   const [owe, setOwe] = useState(existing ? isDebt(existing.group) : params.debt === '1' || (params.group ? isDebt(params.group) : false));
   const [group, setGroup] = useState<WorthGroup>(existing?.group ?? params.group ?? (owe ? 'creditCard' : 'cash'));
   const [name, setName] = useState(existing?.name ?? '');
-  const [value, setValue] = useState(existing ? String(existing.value) : '');
+  // Follows the live value (payments move it) until you type in it.
+  const [typedValue, setValue] = useState<string | null>(null);
+  const value = typedValue ?? (live !== undefined ? String(live) : '');
   const [rk, setRk] = useState<RetirementKind>(existing?.retirementKind ?? '401k');
   const [you, setYou] = useState(existing?.monthlyYou ? String(existing.monthlyYou) : '');
   const [employer, setEmployer] = useState(existing?.monthlyEmployer ? String(existing.monthlyEmployer) : '');
@@ -61,11 +66,14 @@ export default function AssetEditor() {
     if (!ok) return;
     const retire = group === 'retirement';
     const debt = isDebt(group);
+    const changed = !existing || (typedValue !== null && Math.abs(v! - live!) >= 0.005);
     save({
       id: existing?.id,
       name: name.trim(),
       group,
-      value: v!,
+      // Unchanged: keep the stored value and its date so past payments keep counting.
+      value: changed ? v! : existing!.value,
+      reanchor: changed,
       retirementKind: retire ? rk : undefined,
       monthlyYou: retire ? num(you) : undefined,
       monthlyEmployer: retire ? num(employer) : undefined,
@@ -155,6 +163,32 @@ export default function AssetEditor() {
           </View>
         )}
 
+        {existing && (isDebt(existing.group) || ['cash', 'investments', 'crypto'].includes(existing.group)) && (
+          <>
+            <Tap
+              style={styles.payBtn}
+              onPress={() =>
+                router.push({
+                  pathname: '/transfer',
+                  params: isDebt(existing.group)
+                    ? { kind: existing.group === 'creditCard' ? 'card' : 'loan', to: `item:${existing.id}` }
+                    : { kind: 'move', from: `item:${existing.id}` },
+                })
+              }
+            >
+              <Text style={styles.payText}>
+                {existing.group === 'creditCard' ? '💳  Pay this card' : isDebt(existing.group) ? '🏦  Make a payment' : '↔️  Move money from here'}
+              </Text>
+            </Tap>
+            {transfers.some((t) => t.to.id === existing.id || t.from.id === existing.id) && (
+              <>
+                <Text style={styles.label}>Payments & transfers</Text>
+                <TransferList only={{ type: 'item', id: existing.id }} />
+              </>
+            )}
+          </>
+        )}
+
         <Button label={existing ? 'Save' : 'Add'} onPress={onSave} style={{ marginTop: 26, opacity: ok ? 1 : 0.4 }} />
         {existing && (
           <Button
@@ -183,6 +217,8 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: colors.card, boxShadow: '0px 2px 8px rgba(26,24,80,0.08)' } as any,
   segText: { fontSize: 15, fontWeight: '700', color: colors.sub },
   label: { fontSize: 13, fontWeight: '700', color: colors.sub, marginTop: 18, marginBottom: 8, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.6 },
+  payBtn: { backgroundColor: '#ECEAFE', borderRadius: 16, height: 52, alignItems: 'center', justifyContent: 'center', marginTop: 22 },
+  payText: { fontSize: 16, fontWeight: '700', color: colors.brand },
   help: { fontSize: 13, color: colors.sub, marginTop: 4, marginHorizontal: 4, lineHeight: 18 },
   input: { backgroundColor: colors.card, borderRadius: 16, height: 52, paddingHorizontal: 16, fontSize: 17, color: colors.ink, outlineStyle: 'none' } as any,
 });

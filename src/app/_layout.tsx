@@ -38,6 +38,7 @@ export default function RootLayout() {
           <Stack.Screen name="account" options={{ presentation: 'modal' }} />
           <Stack.Screen name="asset" options={{ presentation: 'modal' }} />
           <Stack.Screen name="security" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="transfer" options={{ presentation: 'modal' }} />
         </Stack>
       )}
     </SafeAreaProvider>

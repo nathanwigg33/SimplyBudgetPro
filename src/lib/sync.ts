@@ -66,13 +66,15 @@ export function docOf(s = useStore.getState()): SyncDoc {
     accounts: s.accounts,
     txns: s.txns,
     worthItems: s.worthItems,
+    transfers: s.transfers,
     snapshots: s.snapshots,
     retirement: s.retirement,
   };
 }
 
 function apply(doc: SyncDoc) {
-  useStore.setState({ ...(doc as any) });
+  // Copies saved before transfers existed simply have none.
+  useStore.setState({ ...(doc as any), transfers: doc.transfers ?? [] });
 }
 
 // ---------- the engine ----------

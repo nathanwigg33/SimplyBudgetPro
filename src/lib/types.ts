@@ -37,6 +37,8 @@ export interface AccountBalance {
   balanceAsOf?: string; // YYYY-MM-DD the balance was entered
   /** Transactions on this account that already existed when the balance was entered (already counted in it). */
   balanceSeen?: string[];
+  /** When the balance was entered (ms). Transfers made after this move it. */
+  balanceSetAt?: number;
   hideFromNetWorth?: boolean;
 }
 
@@ -53,6 +55,7 @@ export interface WorthItem {
   group: WorthGroup;
   value: number; // what it's worth, or what you owe
   updated: string; // YYYY-MM-DD the value was last set
+  updatedAt?: number; // ms the value was last set; transfers after this move it
   // retirement extras
   retirementKind?: RetirementKind;
   monthlyYou?: number; // your contribution per month
@@ -72,4 +75,24 @@ export interface RetirementPlan {
   age?: number;
   retireAge: number;
   growth: number; // % per year
+}
+
+/** Where money in a transfer comes from or goes to: a budget account or a Worth tab item. */
+export interface MoneyRef {
+  type: 'account' | 'item';
+  id: string;
+}
+
+export type TransferKind = 'card' | 'loan' | 'move';
+
+/** Money moved between two of your own accounts (a card or loan payment, or savings → checking). Never counts as spending. */
+export interface Transfer {
+  id: string;
+  kind: TransferKind;
+  date: string; // YYYY-MM-DD
+  createdAt: number; // ms, decides which balances it moves
+  amount: number;
+  from: MoneyRef;
+  to: MoneyRef;
+  note?: string;
 }
