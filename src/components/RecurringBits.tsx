@@ -3,7 +3,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { fromISO, money, toISO } from '../lib/format';
 import { dueDates, nextDate, scheduleText } from '../lib/recurring';
-import { useStore } from '../lib/store';
+import { autopayAmount, useStore } from '../lib/store';
 import { colors, typeMeta } from '../lib/theme';
 import { Recurring } from '../lib/types';
 import { EmojiBadge, Tap } from './ui';
@@ -28,7 +28,11 @@ export function RecurringRow({ r, first }: { r: Recurring; first?: boolean }) {
   const next = nextDate(r);
   const isIn = r.direction === 'in';
   return (
-    <Tap onPress={() => router.push({ pathname: '/recurring-edit', params: { id: r.id } })} style={[styles.row, !first && styles.divider, r.paused && { opacity: 0.5 }]}>
+    <Tap
+      onPress={() =>
+        r.payDebt ? router.push({ pathname: '/debt-autopay', params: { key: r.payDebt } }) : router.push({ pathname: '/recurring-edit', params: { id: r.id } })
+      }
+      style={[styles.row, !first && styles.divider, r.paused && { opacity: 0.5 }]}>
       <EmojiBadge emoji={cat?.emoji ?? '🔁'} tint={cat ? typeMeta[cat.type].tint : colors.track} size={40} />
       <View style={{ flex: 1, marginLeft: 12 }}>
         <Text style={styles.title} numberOfLines={1}>
@@ -40,8 +44,7 @@ export function RecurringRow({ r, first }: { r: Recurring; first?: boolean }) {
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Text style={[styles.amt, isIn && { color: colors.good }]}>
-          {isIn ? '+' : '-'}
-          {money(r.amount, { cents: true })}
+          {r.payMode === 'min' ? 'Minimum' : r.payMode === 'full' ? 'Full balance' : `${isIn ? '+' : '-'}${money(r.amount, { cents: true })}`}
         </Text>
         <Text style={styles.badge}>{r.auto ? '⚡ Auto' : '✋ Confirm'}</Text>
       </View>
@@ -53,6 +56,7 @@ export function RecurringRow({ r, first }: { r: Recurring; first?: boolean }) {
 export function DueList({ heading }: { heading?: boolean }) {
   const recurring = useStore((s) => s.recurring);
   const skip = useStore((s) => s.skipRecurring);
+  const ledger = useStore();
   const due = recurring
     .filter((r) => !r.auto)
     .flatMap((r) => dueDates(r).slice(0, 1).map((date) => ({ r, date })))
@@ -66,7 +70,7 @@ export function DueList({ heading }: { heading?: boolean }) {
         <View key={r.id} style={[styles.dueRow, i > 0 && styles.divider]}>
           <View style={{ flex: 1 }}>
             <Text style={styles.title} numberOfLines={1}>
-              {r.desc} · {money(r.amount, { cents: true })}
+              {r.desc} · {money(autopayAmount(ledger, r), { cents: true })}
             </Text>
             <Text style={styles.sub}>{date === toISO(new Date()) ? 'Due today' : `Was due ${whenText(date)}`}</Text>
           </View>

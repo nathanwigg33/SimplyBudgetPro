@@ -6,7 +6,7 @@ import { whenText } from '../components/RecurringBits';
 import { Button, Tap, tap } from '../components/ui';
 import { money } from '../lib/format';
 import { splitAmount, splitProblem } from '../lib/recurring';
-import { useStore } from '../lib/store';
+import { autopayAmount, useStore } from '../lib/store';
 import { colors } from '../lib/theme';
 import { refName } from '../lib/transfers';
 
@@ -18,7 +18,8 @@ export default function RecurringConfirm() {
   const items = useStore((s) => s.worthItems);
   const log = useStore((s) => s.logRecurring);
   const skip = useStore((s) => s.skipRecurring);
-  const [amt, setAmt] = useState(r ? String(r.amount) : '');
+  const ledger = useStore();
+  const [amt, setAmt] = useState(r ? String(autopayAmount(ledger, r)) : '');
   if (!r || !date) return null;
 
   const amount = parseFloat(amt.replace(/[$,]/g, ''));

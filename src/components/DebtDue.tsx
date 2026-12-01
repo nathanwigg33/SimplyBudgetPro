@@ -16,18 +16,20 @@ export function DebtDueList() {
   const items = useStore((s) => s.worthItems);
   const txns = useStore((s) => s.txns);
   const transfers = useStore((s) => s.transfers);
+  const recurring = useStore((s) => s.recurring);
   const due = useMemo(() => {
     const today = new Date();
     const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
     const recent = new Date(t0 - 20 * 86400000);
     return getDebts(accounts, items, txns, transfers)
-      .filter((d) => d.balance > 0.005 && d.dueDay)
+      // Debts on automatic payment take care of themselves.
+      .filter((d) => d.balance > 0.005 && d.dueDay && !recurring.some((r) => r.payDebt === d.key && r.auto && !r.paused))
       .map((d) => ({ d, when: nextDue(d.dueDay!, today) }))
       .filter(({ when }) => (when.getTime() - t0) / 86400000 <= SOON_DAYS)
       // A payment in the last ~3 weeks counts as this cycle's.
       .filter(({ d }) => !transfers.some((x) => refKey(x.to) === d.key && x.date >= toISO(recent)))
       .sort((a, b) => a.when.getTime() - b.when.getTime());
-  }, [accounts, items, txns, transfers]);
+  }, [accounts, items, txns, transfers, recurring]);
   if (!due.length) return null;
   return (
     <>

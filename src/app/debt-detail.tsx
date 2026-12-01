@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../components/Icon';
+import { RecurringRow } from '../components/RecurringBits';
 import { Card, Chip, Tap, tap } from '../components/ui';
 import { getDebts, monthLabel, nextDue, simulate } from '../lib/debt';
 import { dayLabel, money, uid } from '../lib/format';
@@ -20,6 +21,7 @@ export default function DebtDetail() {
   const plan = useStore((s) => s.debtPlan);
   const link = useStore((s) => s.linkCategory);
   const saveCat = useStore((s) => s.saveCategory);
+  const autopay = useStore((s) => s.recurring.find((r) => r.payDebt === key));
 
   const debts = useMemo(() => getDebts(accounts, items, txns, transfers), [accounts, items, txns, transfers]);
   const d = debts.find((x) => x.key === key);
@@ -94,7 +96,23 @@ export default function DebtDetail() {
           </Tap>
         </View>
 
-        <Text style={styles.section}>Pays this debt automatically</Text>
+        <Text style={styles.section}>Automatic payment</Text>
+        {autopay ? (
+          <Card style={{ paddingVertical: 2 }}>
+            <RecurringRow r={autopay} first />
+          </Card>
+        ) : (
+          <Tap onPress={() => router.push({ pathname: '/debt-autopay', params: { key: d.key } })} style={styles.autoBtn}>
+            <Text style={{ fontSize: 22 }}>🔁</Text>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.autoTitle}>Set up automatic payment</Text>
+              <Text style={styles.small}>Pays {d.name} every month from your bank account</Text>
+            </View>
+            <Icon name="chevron" size={16} color={colors.brand} />
+          </Tap>
+        )}
+
+        <Text style={styles.section}>Budget category</Text>
         <Card>
           <Text style={styles.body}>
             {linked ? (
@@ -170,6 +188,8 @@ const styles = StyleSheet.create({
   btnText: { fontSize: 15, fontWeight: '700', color: colors.ink },
   section: { fontSize: 19, fontWeight: '700', color: colors.ink, marginTop: 26, marginBottom: 12, letterSpacing: -0.3 },
   body: { fontSize: 14, color: colors.sub, lineHeight: 20 },
+  autoBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ECEAFE', borderRadius: 18, padding: 16 },
+  autoTitle: { fontSize: 16, fontWeight: '700', color: colors.brand },
   newCat: { marginTop: 6, paddingVertical: 10, alignItems: 'center', borderRadius: 12, backgroundColor: '#ECEAFE' },
   newCatText: { fontSize: 14, fontWeight: '700', color: colors.brand },
   payRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },

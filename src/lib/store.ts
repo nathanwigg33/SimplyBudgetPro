@@ -137,12 +137,10 @@ export const useStore = create<State>()(
         set((s) => {
           const r = s.recurring.find((x) => x.id === id);
           if (!r) return {};
-          const made = recurringTxns(r, date, amount ?? r.amount);
-          const ids = new Set(made.map((t) => t.id));
-          let txns = s.txns.filter((t) => !ids.has(t.id));
-          for (const t of made) txns = [...txns, linkDebt({ ...s, txns }, t)];
+          const out = applyOccurrence(s, r, date, amount);
           return {
-            txns,
+            txns: out.txns,
+            transfers: out.transfers,
             recurring: s.recurring.map((x) => (x.id === id ? { ...x, lastDone: !x.lastDone || date > x.lastDone ? date : x.lastDone } : x)),
           };
         }),
@@ -157,20 +155,23 @@ export const useStore = create<State>()(
         ),
       runRecurring: (today) => {
         const s = get();
-        const made: Txn[] = [];
+        let cur: Ledger = s;
+        let count = 0;
         const recurring = s.recurring.map((r) => {
           if (!r.auto) return r;
           const dates = dueDates(r, today);
           if (!dates.length) return r;
-          for (const d of dates) made.push(...recurringTxns(r, d, r.amount));
+          // One date at a time, so each payment sees the balance the last one left.
+          for (const d of dates) {
+            const before = cur.txns.length + cur.transfers.length;
+            cur = { ...cur, ...applyOccurrence(cur, r, d) };
+            count += Math.max(0, cur.txns.length + cur.transfers.length - before) || 1;
+          }
           return { ...r, lastDone: dates[dates.length - 1] };
         });
-        if (!made.length) return 0;
-        const ids = new Set(made.map((t) => t.id));
-        let txns = s.txns.filter((t) => !ids.has(t.id));
-        for (const t of made) txns = [...txns, linkDebt({ ...s, txns }, t)];
-        set({ txns, recurring });
-        return made.length;
+        if (!count) return 0;
+        set({ txns: cur.txns, transfers: cur.transfers, recurring });
+        return count;
       },
       deleteWorthItem: (id) => set((s) => ({ worthItems: s.worthItems.filter((i) => i.id !== id) })),
       setRetirement: (p) => set((s) => ({ retirement: { ...s.retirement, ...p } })),
@@ -260,4 +261,31 @@ function linkDebt(s: Pick<State, 'categories' | 'accounts' | 'worthItems' | 'txn
   const interest = Math.round(((debt.balance * debt.apr) / 1200) * 100) / 100;
   const principal = Math.max(0, Math.min(debt.balance, Math.round((t.amount - interest) * 100) / 100));
   return { ...t, paysDebt: key, debtPrincipal: principal };
+}
+
+type Ledger = Pick<State, 'categories' | 'accounts' | 'worthItems' | 'txns' | 'transfers'>;
+
+/** The amount an automatic debt payment will be on a given day (minimum or full balance change as the debt shrinks). */
+export function autopayAmount(s: Ledger, r: Recurring) {
+  if (!r.payDebt || !r.asTransfer || r.payMode === 'fixed' || !r.payMode) return r.amount;
+  const d = getDebts(s.accounts, s.worthItems, s.txns, s.transfers).find((x) => x.key === r.payDebt);
+  if (!d) return 0;
+  return Math.round((r.payMode === 'full' ? d.balance : Math.min(d.min, d.balance)) * 100) / 100;
+}
+
+/** Logs one date of a recurring item: a bill/paycheck as transactions, or a card payment as a transfer. */
+function applyOccurrence(s: Ledger, r: Recurring, date: string, amount?: number): { txns: Txn[]; transfers: Transfer[] } {
+  if (r.asTransfer && r.payDebt) {
+    const d = getDebts(s.accounts, s.worthItems, s.txns, s.transfers).find((x) => x.key === r.payDebt);
+    const amt = Math.round((amount ?? autopayAmount(s, r)) * 100) / 100;
+    const id = `rec-${r.id}-${date}`;
+    if (!d || amt <= 0.005) return { txns: s.txns, transfers: s.transfers }; // nothing owed: skip quietly
+    const t: Transfer = { id, kind: d.kind === 'Credit card' ? 'card' : 'loan', date, createdAt: Date.now(), amount: amt, from: r.to, to: d.ref, note: r.desc };
+    return { txns: s.txns, transfers: [...s.transfers.filter((x) => x.id !== id), t] };
+  }
+  const made = recurringTxns(r, date, amount ?? r.amount);
+  const ids = new Set(made.map((t) => t.id));
+  let txns = s.txns.filter((t) => !ids.has(t.id));
+  for (const t of made) txns = [...txns, linkDebt({ ...s, txns }, t)];
+  return { txns, transfers: s.transfers };
 }

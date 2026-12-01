@@ -140,6 +140,12 @@ export interface Recurring {
   split?: SplitPart[]; // income only
   lastDone?: string; // YYYY-MM-DD of the latest date already logged or skipped
   paused?: boolean;
+  /** Automatic payment for a debt ("account:id" / "item:id"). */
+  payDebt?: string;
+  /** Card payments move money instead of logging a bill (they don't count as spending). */
+  asTransfer?: boolean;
+  /** For card payments: the minimum, a fixed amount, or whatever the card owes on the day. */
+  payMode?: 'min' | 'fixed' | 'full';
 }
 
 /** Settings and history for the Debt tab. */

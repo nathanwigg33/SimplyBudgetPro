@@ -18,6 +18,7 @@ export default function DebtTab() {
   const transfers = useStore((s) => s.transfers);
   const plan = useStore((s) => s.debtPlan);
   const setPlan = useStore((s) => s.setDebtPlan);
+  const recurring = useStore((s) => s.recurring);
 
   const all = useMemo(() => getDebts(accounts, items, txns, transfers), [accounts, items, txns, transfers]);
   const debts = all.filter((d) => d.balance > 0.005);
@@ -118,7 +119,7 @@ export default function DebtTab() {
                       <Text style={styles.name} numberOfLines={1}>
                         {d.name}
                       </Text>
-                      {focus?.key === d.key && debts.length > 1 && <Text style={styles.focus}>🎯 Focus</Text>}
+
                     </View>
                     <Text style={styles.bal}>{money(d.balance)}</Text>
                   </View>
@@ -126,6 +127,8 @@ export default function DebtTab() {
                     <View style={styles.bar}>
                       <View style={[styles.fill, { width: `${Math.max(done * 100, done > 0 ? 3 : 0)}%`, backgroundColor: d.color }]} />
                     </View>
+                    {focus?.key === d.key && debts.length > 1 && <Text style={styles.focus}>🎯 Focus</Text>}
+                    {recurring.some((r) => r.payDebt === d.key && !r.paused) && <Text style={styles.auto}>🔁 Auto</Text>}
                     <Text style={styles.gone}>{m ? `gone ${monthLabel(m)}` : result.never ? 'not on track' : ''}</Text>
                   </View>
                 </Tap>
@@ -189,10 +192,11 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontWeight: '700', color: colors.ink, flexShrink: 1 },
   bal: { fontSize: 17, fontWeight: '800', color: colors.ink, marginLeft: 10 },
   focus: { fontSize: 11, fontWeight: '800', color: '#C2410C', backgroundColor: '#FFF1E6', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
-  barRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10 },
+  auto: { fontSize: 11, fontWeight: '800', color: colors.brand, backgroundColor: '#ECEAFE', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   bar: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.track, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
-  gone: { fontSize: 12, fontWeight: '700', color: colors.sub, minWidth: 88, textAlign: 'right' },
+  gone: { fontSize: 12, fontWeight: '700', color: colors.sub, textAlign: 'right' },
   planRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 20, padding: 16, marginTop: 12 },
   party: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF8E6', borderRadius: 20, padding: 14, marginTop: 12 },
   partyTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
