@@ -74,7 +74,7 @@ export default function DebtAutopay() {
       payMode: card ? mode : 'fixed',
       lastDone: existing?.lastDone,
     });
-    if (!d.dueDay) s.setDebtDetails(d.ref, { apr: d.aprEstimated ? undefined : d.apr, min: d.minEstimated ? undefined : d.min, dueDay: day });
+    if (!d.dueDay) s.setDebtDetails(d.ref, { dueDay: day });
     s.runRecurring(toISO(new Date())); // due today? log it now
     tap('success');
     router.back();

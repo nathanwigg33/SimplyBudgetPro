@@ -4,8 +4,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { RecurringRow } from '../components/RecurringBits';
 import { Card, Chip, Tap, tap } from '../components/ui';
-import { getDebts, monthLabel, nextDue, simulate } from '../lib/debt';
-import { dayLabel, money, uid } from '../lib/format';
+import { getDebts, monthLabel, nextDue, simulate, startAmount, ymLabel } from '../lib/debt';
+import { dayLabel, fromISO, money, uid } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
 import { refKey } from '../lib/transfers';
@@ -28,7 +28,9 @@ export default function DebtDetail() {
   const result = useMemo(() => simulate(debts.filter((x) => x.balance > 0.005), plan.strategy, plan.extra), [debts, plan.strategy, plan.extra]);
   if (!d) return null;
 
-  const start = plan.start[d.key] ?? d.balance;
+  const start = startAmount(d, plan.start);
+  const startLabel = d.origDate ? ymLabel(d.origDate) : plan.startedAt ? fromISO(plan.startedAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Start';
+  const paid = Math.max(0, start - d.balance);
   const done = start > 0 ? Math.max(0, Math.min(1, (start - d.balance) / start)) : 0;
   const m = result.payoffMonth[d.key];
   const linked = cats.find((c) => c.debtKey === d.key);
@@ -62,15 +64,39 @@ export default function DebtDetail() {
 
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 50 }}>
         <Card>
-          <Text style={styles.label}>{d.kind}</Text>
+          <Text style={styles.label}>Left to pay</Text>
           <Text style={styles.big}>{money(d.balance, { cents: true })}</Text>
-          <View style={styles.bar}>
-            <View style={[styles.fill, { width: `${Math.max(done * 100, done > 0 ? 3 : 0)}%`, backgroundColor: d.color }]} />
+          <Text style={[styles.paidLine, paid <= 0 && { color: colors.sub }]}>
+            {paid > 0 ? `Paid ${money(paid)} of ${money(start)} · ${Math.round(done * 100)}%` : `Started at ${money(start)}`}
+          </Text>
+
+          {/* Journey: where it started, where you are, when it's gone */}
+          <View style={styles.journey}>
+            <View style={styles.track} />
+            <View style={[styles.trackFill, { width: `${done * 100}%`, backgroundColor: d.color }]} />
+            <View style={[styles.dot, { left: 0, backgroundColor: d.color }]} />
+            <View style={[styles.dot, styles.dotNow, { left: `${done * 100}%`, borderColor: d.color }]} />
+            <View style={[styles.dot, { left: '100%', backgroundColor: m ? colors.good : colors.line }]} />
           </View>
-          <View style={styles.rowBetween}>
-            <Text style={styles.small}>{done > 0 ? `${Math.round(done * 100)}% paid off` : `Started at ${money(start)}`}</Text>
-            <Text style={styles.small}>{m ? `Gone ${monthLabel(m)}` : ''}</Text>
+          <View style={styles.jLabels}>
+            <View style={{ alignItems: 'flex-start' }}>
+              <Text style={styles.jWhen}>{startLabel}</Text>
+              <Text style={styles.jAmt}>{money(start)}</Text>
+            </View>
+            <View style={[styles.jNow, { left: `${Math.min(0.72, Math.max(0.28, done)) * 100}%` }]}>
+              <Text style={[styles.jWhen, { color: colors.ink }]}>Today</Text>
+              <Text style={[styles.jAmt, { color: colors.ink }]}>{money(d.balance)}</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={[styles.jWhen, { color: colors.good }]}>{m ? monthLabel(m) : 'Paid off'}</Text>
+              <Text style={[styles.jAmt, { color: colors.good }]}>$0 🎉</Text>
+            </View>
           </View>
+          {d.origAmount === undefined && (
+            <Tap onPress={() => router.push({ pathname: '/debt-edit', params: { key: d.key } })} style={styles.addStart}>
+              <Text style={styles.addStartText}>📍 Add when it started to count what you’ve already paid</Text>
+            </Tap>
+          )}
         </Card>
 
         <View style={styles.grid}>
@@ -178,6 +204,18 @@ const styles = StyleSheet.create({
   big: { fontSize: 36, fontWeight: '800', color: colors.ink, letterSpacing: -1.2, marginTop: 2 },
   bar: { height: 10, borderRadius: 5, backgroundColor: colors.track, overflow: 'hidden', marginTop: 14 },
   fill: { height: 10, borderRadius: 5 },
+  paidLine: { fontSize: 14, fontWeight: '700', color: colors.good, marginTop: 4 },
+  journey: { height: 22, marginTop: 20, marginHorizontal: 9, justifyContent: 'center' },
+  track: { position: 'absolute', left: 0, right: 0, height: 6, borderRadius: 3, backgroundColor: colors.track },
+  trackFill: { position: 'absolute', left: 0, height: 6, borderRadius: 3 },
+  dot: { position: 'absolute', width: 16, height: 16, borderRadius: 8, marginLeft: -8, borderWidth: 3, borderColor: '#fff' },
+  dotNow: { width: 22, height: 22, borderRadius: 11, marginLeft: -11, backgroundColor: '#fff', borderWidth: 5 },
+  jLabels: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, minHeight: 36 },
+  jNow: { position: 'absolute', alignItems: 'center', width: 90, marginLeft: -45 },
+  jWhen: { fontSize: 12, fontWeight: '700', color: colors.sub },
+  jAmt: { fontSize: 13, fontWeight: '800', color: colors.sub, marginTop: 1 },
+  addStart: { marginTop: 14, backgroundColor: '#ECEAFE', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
+  addStartText: { fontSize: 13, fontWeight: '700', color: colors.brand, textAlign: 'center' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   small: { fontSize: 13, color: colors.sub, marginTop: 6 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },

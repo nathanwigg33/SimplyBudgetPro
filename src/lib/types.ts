@@ -54,6 +54,8 @@ export interface AccountBalance {
   apr?: number; // % per year
   minPayment?: number;
   dueDay?: number; // day of month the payment is due
+  origAmount?: number; // what the debt started at (loan amount / starting card balance)
+  origDate?: string; // YYYY-MM it started
   hideFromNetWorth?: boolean;
 }
 
@@ -78,6 +80,8 @@ export interface WorthItem {
   // debt extras
   rate?: number; // interest rate, % per year
   payment?: number; // monthly payment
+  origAmount?: number; // what the debt started at
+  origDate?: string; // YYYY-MM it started
   dueDay?: number; // day of month the payment is due
   /** Shown on the Worth tab but left out of the totals (still tracked on the Debt tab). */
   hideFromNetWorth?: boolean;

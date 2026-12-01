@@ -29,12 +29,21 @@ export default function DebtEdit() {
   const [apr, setApr] = useState(debt && !debt.aprEstimated ? String(debt.apr) : '');
   const [min, setMin] = useState(debt && !debt.minEstimated ? String(debt.min) : '');
   const [due, setDue] = useState<number | undefined>(debt?.dueDay);
+  const [orig, setOrig] = useState(debt?.origAmount !== undefined ? String(debt.origAmount) : '');
+  const [oYear, setOYear] = useState<number | undefined>(debt?.origDate ? Number(debt.origDate.slice(0, 4)) : undefined);
+  const [oMonth, setOMonth] = useState<number | undefined>(debt?.origDate ? Number(debt.origDate.slice(5, 7)) - 1 : undefined);
   if (!debt) return null;
   const card = debt.kind === 'Credit card';
   const a = num(apr);
   const owedVal = owed === null ? undefined : num(owed);
   const owedChanged = owedVal !== undefined && owedVal >= 0 && Math.abs(owedVal - debt.balance) >= 0.005;
   const m = num(min);
+  const o = num(orig);
+  const thisYear = new Date().getFullYear();
+  const years = Array.from({ length: 31 }, (_, i) => thisYear - i);
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const nowBal = owedChanged ? owedVal! : debt.balance;
+  const origPaid = o !== undefined && o > 0 ? Math.max(0, o - nowBal) : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -64,6 +73,32 @@ export default function DebtEdit() {
             ? `Changes ${money(debt.balance, { cents: true })} → ${money(owedVal!, { cents: true })}. Payments you log after this keep lowering it.`
             : 'Update this whenever your statement shows a different amount.'}
         </Text>
+
+        <Text style={styles.label}>{card ? 'Starting balance' : 'Original loan amount'}</Text>
+        <TextInput
+          value={orig}
+          onChangeText={setOrig}
+          keyboardType="decimal-pad"
+          placeholder={card ? 'e.g. the balance when you started paying it down' : 'e.g. $24,000'}
+          placeholderTextColor={colors.faint}
+          style={styles.input}
+        />
+        <Text style={styles.sublabel}>When did it start?</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip}>
+          {MONTHS.map((mo, i) => (
+            <Chip key={mo} label={mo} active={oMonth === i} onPress={() => setOMonth(oMonth === i ? undefined : i)} color={colors.ink} />
+          ))}
+        </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.strip, { marginTop: 6 }]}>
+          {years.map((y) => (
+            <Chip key={y} label={String(y)} active={oYear === y} onPress={() => setOYear(oYear === y ? undefined : y)} color={colors.ink} />
+          ))}
+        </ScrollView>
+        {origPaid !== undefined && (
+          <Text style={[styles.help, { color: colors.good, fontWeight: '700' }]}>
+            You’ve paid off {money(origPaid)} of {money(o!)} ({Math.round((origPaid / o!) * 100)}%){oYear ? ` since ${oMonth !== undefined ? `${MONTHS[oMonth]} ` : ''}${oYear}` : ''}. Nice work!
+          </Text>
+        )}
 
         <Text style={styles.label}>Interest rate (APR)</Text>
         <TextInput value={apr} onChangeText={setApr} keyboardType="decimal-pad" placeholder={card ? 'e.g. 24.99%' : 'e.g. 6.5%'} placeholderTextColor={colors.faint} style={styles.input} />
@@ -96,7 +131,13 @@ export default function DebtEdit() {
           label="Save"
           style={{ marginTop: 26 }}
           onPress={() => {
-            setDetails(debt.ref, { apr: a, min: m, dueDay: due });
+            setDetails(debt.ref, {
+              apr: a,
+              min: m,
+              dueDay: due,
+              origAmount: o !== undefined && o > 0 ? o : undefined,
+              origDate: oYear ? `${oYear}-${String((oMonth ?? 0) + 1).padStart(2, '0')}` : undefined,
+            });
             if (owedChanged) setBalance(debt.ref, Math.round(owedVal! * 100) / 100);
             tap('success');
             router.back();
@@ -114,6 +155,8 @@ const styles = StyleSheet.create({
   owed: { fontSize: 24, fontWeight: '800', color: colors.ink, textAlign: 'center', marginTop: 6, letterSpacing: -0.5 },
   hint: { fontSize: 13, color: colors.sub, textAlign: 'center', marginTop: 4 },
   label: { fontSize: 13, fontWeight: '700', color: colors.sub, marginTop: 22, marginBottom: 8, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.6 },
+  sublabel: { fontSize: 13, fontWeight: '600', color: colors.sub, marginTop: 12, marginBottom: 6, marginLeft: 4 },
+  strip: { marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 },
   owedInput: { height: 60, fontSize: 26, fontWeight: '800' },
   input: { backgroundColor: colors.card, borderRadius: 16, height: 54, paddingHorizontal: 16, fontSize: 18, fontWeight: '700', color: colors.ink, outlineStyle: 'none' } as any,
   help: { fontSize: 13, color: colors.sub, marginTop: 6, marginHorizontal: 4, lineHeight: 18 },

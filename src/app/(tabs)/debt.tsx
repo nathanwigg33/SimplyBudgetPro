@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
 import { Card, Tap, tap } from '../../components/ui';
-import { durationLabel, getDebts, monthLabel, simulate } from '../../lib/debt';
+import { durationLabel, getDebts, monthLabel, simulate, startAmount, ymLabel } from '../../lib/debt';
 import { fromISO, money, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
 import { colors } from '../../lib/theme';
@@ -32,12 +32,15 @@ export default function DebtTab() {
   }, [debts.map((d) => d.key).join(), plan.startedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const result = useMemo(() => simulate(debts, plan.strategy, plan.extra), [debts, plan.strategy, plan.extra]);
-  const startTotal = all.reduce((a, d) => a + (plan.start[d.key] ?? d.balance), 0);
+  const startTotal = all.reduce((a, d) => a + startAmount(d, plan.start), 0);
   const paidDown = Math.max(0, startTotal - total);
   const pct = startTotal > 0 ? paidDown / startTotal : 0;
-  const since = plan.startedAt ? fromISO(plan.startedAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '';
+  // Measured from the earliest start date you entered, else from when the app started tracking.
+  const earliest = all.map((d) => d.origDate).filter(Boolean).sort()[0];
+  const since = earliest ? ymLabel(earliest) : plan.startedAt ? fromISO(plan.startedAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : '';
+  const missingStart = debts.filter((d) => d.origAmount === undefined);
 
-  const paidOff = all.filter((d) => d.balance <= 0.005 && (plan.start[d.key] ?? 0) > 0);
+  const paidOff = all.filter((d) => d.balance <= 0.005 && startAmount(d, plan.start) > 0);
   const toCelebrate = paidOff.filter((d) => !plan.celebrated.includes(d.key));
   const needsInfo = debts.filter((d) => d.aprEstimated || d.minEstimated);
   const focus = [...debts].sort((a, b) =>
@@ -87,7 +90,7 @@ export default function DebtTab() {
           <Text style={{ fontSize: 26 }}>🎉</Text>
           <View style={{ flex: 1, marginLeft: 12 }}>
             <Text style={styles.partyTitle}>{d.name} is paid off!</Text>
-            <Text style={styles.small}>{money(plan.start[d.key] ?? 0)} gone for good. Tap to celebrate.</Text>
+            <Text style={styles.small}>{money(startAmount(d, plan.start))} gone for good. Tap to celebrate.</Text>
           </View>
         </Tap>
       ))}
@@ -102,13 +105,23 @@ export default function DebtTab() {
         </Tap>
       )}
 
+      {missingStart.length > 0 && needsInfo.length === 0 && (
+        <Tap onPress={() => router.push({ pathname: '/debt-edit', params: { key: missingStart[0].key } })} style={[styles.nudge, { backgroundColor: '#ECEAFE' }]}>
+          <Text style={{ fontSize: 18 }}>📍</Text>
+          <Text style={styles.nudgeText}>
+            Add when <Text style={{ fontWeight: '800' }}>{missingStart.length === 1 ? missingStart[0].name : `${missingStart.length} debts`}</Text> started to see everything you’ve paid off so far
+          </Text>
+          <Icon name="chevron" size={16} color={colors.brand} />
+        </Tap>
+      )}
+
       {/* Debts, in payoff order */}
       {debts.length > 0 && (
         <>
           <Text style={styles.section}>Your debts</Text>
           <Card style={{ paddingVertical: 4 }}>
             {ordered.map((d, i) => {
-              const start = plan.start[d.key] ?? d.balance;
+              const start = startAmount(d, plan.start);
               const done = start > 0 ? Math.max(0, Math.min(1, (start - d.balance) / start)) : 0;
               const m = result.payoffMonth[d.key];
               return (
@@ -127,6 +140,7 @@ export default function DebtTab() {
                     <View style={styles.bar}>
                       <View style={[styles.fill, { width: `${Math.max(done * 100, done > 0 ? 3 : 0)}%`, backgroundColor: d.color }]} />
                     </View>
+                    <Text style={styles.pct}>{Math.round(done * 100)}%</Text>
                     {focus?.key === d.key && debts.length > 1 && <Text style={styles.focus}>🎯 Focus</Text>}
                     {recurring.some((r) => r.payDebt === d.key && !r.paused) && <Text style={styles.auto}>🔁 Auto</Text>}
                     <Text style={styles.gone}>{m ? `gone ${monthLabel(m)}` : result.never ? 'not on track' : ''}</Text>
@@ -164,7 +178,7 @@ export default function DebtTab() {
                 <Text style={[styles.name, { color: colors.sub }]} numberOfLines={1}>
                   ✅ {d.name}
                 </Text>
-                <Text style={[styles.small, { color: colors.good, fontWeight: '800' }]}>{money(plan.start[d.key] ?? 0)} gone</Text>
+                <Text style={[styles.small, { color: colors.good, fontWeight: '800' }]}>{money(startAmount(d, plan.start))} gone</Text>
               </View>
             ))}
           </Card>
@@ -196,6 +210,7 @@ const styles = StyleSheet.create({
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   bar: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.track, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
+  pct: { fontSize: 12, fontWeight: '800', color: colors.ink },
   gone: { fontSize: 12, fontWeight: '700', color: colors.sub, textAlign: 'right' },
   planRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 20, padding: 16, marginTop: 12 },
   party: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF8E6', borderRadius: 20, padding: 14, marginTop: 12 },

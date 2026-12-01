@@ -48,7 +48,8 @@ interface State {
   runRecurring: (today: string) => number;
   setDebtPlan: (p: Partial<DebtPlan>) => void;
   /** APR, minimum payment and due day for a card or loan (budget account or Worth tab item). */
-  setDebtDetails: (ref: MoneyRef, d: { apr?: number; min?: number; dueDay?: number }) => void;
+  /** Only the fields passed are changed (pass undefined to clear one). */
+  setDebtDetails: (ref: MoneyRef, d: { apr?: number; min?: number; dueDay?: number; origAmount?: number; origDate?: string }) => void;
   /** Sets what you owe on a card or loan to an exact amount (e.g. from a statement). Later payments move it from there. */
   setDebtBalance: (ref: MoneyRef, amount: number) => void;
   deleteWorthItem: (id: string) => void;
@@ -150,11 +151,25 @@ export const useStore = create<State>()(
         set((s) => ({ recurring: s.recurring.map((x) => (x.id === id ? { ...x, lastDone: !x.lastDone || date > x.lastDone ? date : x.lastDone } : x)) })),
       setDebtPlan: (p) => set((s) => ({ debtPlan: { ...s.debtPlan, ...p } })),
       setDebtDetails: (ref, d) =>
-        set((s) =>
-          ref.type === 'account'
-            ? { accounts: s.accounts.map((a) => (a.id === ref.id ? { ...a, apr: d.apr, minPayment: d.min, dueDay: d.dueDay } : a)) }
-            : { worthItems: s.worthItems.map((i) => (i.id === ref.id ? { ...i, rate: d.apr, payment: d.min, dueDay: d.dueDay } : i)) },
-        ),
+        set((s) => {
+          const has = (k: string) => Object.prototype.hasOwnProperty.call(d, k);
+          const common = {
+            ...(has('dueDay') ? { dueDay: d.dueDay } : {}),
+            ...(has('origAmount') ? { origAmount: d.origAmount } : {}),
+            ...(has('origDate') ? { origDate: d.origDate } : {}),
+          };
+          return ref.type === 'account'
+            ? {
+                accounts: s.accounts.map((a) =>
+                  a.id === ref.id ? { ...a, ...common, ...(has('apr') ? { apr: d.apr } : {}), ...(has('min') ? { minPayment: d.min } : {}) } : a,
+                ),
+              }
+            : {
+                worthItems: s.worthItems.map((i) =>
+                  i.id === ref.id ? { ...i, ...common, ...(has('apr') ? { rate: d.apr } : {}), ...(has('min') ? { payment: d.min } : {}) } : i,
+                ),
+              };
+        }),
       setDebtBalance: (ref, amount) =>
         set((s) => {
           const now = Date.now();

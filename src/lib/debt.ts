@@ -17,6 +17,8 @@ export interface Debt {
   aprEstimated: boolean;
   minEstimated: boolean;
   dueDay?: number;
+  origAmount?: number; // starting amount, if entered
+  origDate?: string; // YYYY-MM it started, if entered
   color: string;
 }
 
@@ -44,6 +46,8 @@ export function getDebts(accounts: Account[], items: WorthItem[], txns: Txn[], t
       aprEstimated: a.apr === undefined,
       minEstimated: a.minPayment === undefined,
       dueDay: a.dueDay,
+      origAmount: a.origAmount,
+      origDate: a.origDate,
     });
   }
   for (const i of items) {
@@ -64,6 +68,8 @@ export function getDebts(accounts: Account[], items: WorthItem[], txns: Txn[], t
       aprEstimated: i.rate === undefined,
       minEstimated: i.payment === undefined,
       dueDay: i.dueDay,
+      origAmount: i.origAmount,
+      origDate: i.origDate,
     });
   }
   return list.map((d, i) => ({ ...d, color: DEBT_COLORS[i % DEBT_COLORS.length] }));
@@ -159,4 +165,15 @@ export function nextDue(dueDay: number, today = new Date()) {
   const t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   if (d < t) d = make(today.getFullYear(), today.getMonth() + 1);
   return d;
+}
+
+/** What progress is measured from: the starting amount you entered, else the balance when the app first saw it. */
+export function startAmount(d: Debt, firstSeen: Record<string, number>) {
+  return d.origAmount ?? firstSeen[d.key] ?? d.balance;
+}
+
+/** "Mar 2023" from "2023-03". */
+export function ymLabel(ym: string) {
+  const [y, m] = ym.split('-').map(Number);
+  return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 }
