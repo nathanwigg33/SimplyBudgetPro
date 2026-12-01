@@ -94,6 +94,12 @@ export default function AddTxn() {
 
   const value = parseFloat(amount) || 0;
   const cat = cats.find((c) => c.id === catId);
+  const accountsAll = useStore((s) => s.accounts);
+  const itemsAll = useStore((s) => s.worthItems);
+  const debtName = (k: string) => {
+    const [type, id] = k.split(':');
+    return type === 'account' ? accountsAll.find((a) => a.id === id)?.name : itemsAll.find((i) => i.id === id)?.name;
+  };
   const isRefund = direction === 'in' && cat && cat.type !== 'income';
   const canSave = value > 0 && !!catId && !!acctId;
 
@@ -208,6 +214,9 @@ export default function AddTxn() {
             );
           })}
         </ScrollView>
+        {direction === 'out' && cat?.debtKey && debtName(cat.debtKey) && (
+          <Text style={styles.linkNote}>🔗 Pays down {debtName(cat.debtKey)} (after this month’s interest)</Text>
+        )}
 
         <Text style={styles.label}>Paid with</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
@@ -261,6 +270,7 @@ const styles = StyleSheet.create({
   refund: { fontSize: 12, color: colors.good, fontWeight: '600', marginTop: 4 },
   pad20: { paddingHorizontal: 20 },
   desc: { backgroundColor: colors.card, borderRadius: 16, height: 50, paddingHorizontal: 16, fontSize: 16, color: colors.ink, outlineStyle: 'none' } as any,
+  linkNote: { fontSize: 13, fontWeight: '700', color: colors.brand, marginTop: 10, marginHorizontal: 24 },
   label: { fontSize: 13, fontWeight: '700', color: colors.sub, marginTop: 18, marginBottom: 10, paddingHorizontal: 24, textTransform: 'uppercase', letterSpacing: 0.6 },
   catTile: { width: 82, height: 82, borderRadius: 20, marginRight: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 6 },
   catName: { fontSize: 11, fontWeight: '700', color: colors.ink, textAlign: 'center', marginTop: 4, lineHeight: 13 },

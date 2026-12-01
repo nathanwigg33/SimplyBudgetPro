@@ -8,6 +8,8 @@ export interface Category {
   type: CategoryType;
   budget: number; // monthly
   emoji: string;
+  /** Spending in this category pays down this debt ("account:id" / "item:id"). */
+  debtKey?: string;
 }
 
 export interface Account extends AccountBalance {
@@ -34,6 +36,9 @@ export interface Txn {
   itemId?: string;
   /** When it was logged (ms); decides whether it moves a Worth tab item's value. */
   createdAt?: number;
+  /** The debt this payment went toward (from its category's link), and how much of it lowered the balance after interest. */
+  paysDebt?: string;
+  debtPrincipal?: number;
 }
 
 /** Budget accounts can carry a balance so they count toward net worth. */

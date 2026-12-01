@@ -68,6 +68,11 @@ export function transferDelta(ref: MoneyRef, debt: boolean, since: number | unde
 
 export function itemValue(i: WorthItem, transfers: Transfer[], txns: Txn[] = []) {
   let v = i.value + transferDelta({ type: 'item', id: i.id }, isDebt(i.group), i.updatedAt, transfers);
+  // Payments logged in a category linked to this debt lower it by the part that wasn't interest.
+  for (const t of txns) {
+    if (t.paysDebt !== `item:${i.id}` || (t.createdAt ?? 0) <= (i.updatedAt ?? 0)) continue;
+    v -= t.debtPrincipal ?? 0;
+  }
   // Paychecks split into this item (logged after its value was last typed in).
   for (const t of txns) {
     if (t.itemId !== i.id || (t.createdAt ?? 0) <= (i.updatedAt ?? 0)) continue;
@@ -93,6 +98,11 @@ export function accountBalance(a: Account, txns: Txn[], transfers: Transfer[] = 
     b += accountIsDebt(a) ? -inflow : inflow;
   }
   b += transferDelta({ type: 'account', id: a.id }, accountIsDebt(a), a.balanceSetAt, transfers);
+  // Card payments logged in a category linked to this card (paid from another account).
+  for (const t of txns) {
+    if (t.paysDebt !== `account:${a.id}` || seen?.has(t.id) || (t.createdAt ?? 0) <= (a.balanceSetAt ?? 0)) continue;
+    b -= t.debtPrincipal ?? 0;
+  }
   return Math.round(b * 100) / 100;
 }
 

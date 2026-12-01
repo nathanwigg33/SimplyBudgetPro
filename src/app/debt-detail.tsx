@@ -1,0 +1,179 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useMemo } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Icon } from '../components/Icon';
+import { Card, Chip, Tap, tap } from '../components/ui';
+import { getDebts, monthLabel, nextDue, simulate } from '../lib/debt';
+import { dayLabel, money, uid } from '../lib/format';
+import { useStore } from '../lib/store';
+import { colors } from '../lib/theme';
+import { refKey } from '../lib/transfers';
+
+/** One debt: its numbers, the budget category that pays it, and recent payments. */
+export default function DebtDetail() {
+  const { key } = useLocalSearchParams<{ key: string }>();
+  const accounts = useStore((s) => s.accounts);
+  const items = useStore((s) => s.worthItems);
+  const txns = useStore((s) => s.txns);
+  const transfers = useStore((s) => s.transfers);
+  const cats = useStore((s) => s.categories);
+  const plan = useStore((s) => s.debtPlan);
+  const link = useStore((s) => s.linkCategory);
+  const saveCat = useStore((s) => s.saveCategory);
+
+  const debts = useMemo(() => getDebts(accounts, items, txns, transfers), [accounts, items, txns, transfers]);
+  const d = debts.find((x) => x.key === key);
+  const result = useMemo(() => simulate(debts.filter((x) => x.balance > 0.005), plan.strategy, plan.extra), [debts, plan.strategy, plan.extra]);
+  if (!d) return null;
+
+  const start = plan.start[d.key] ?? d.balance;
+  const done = start > 0 ? Math.max(0, Math.min(1, (start - d.balance) / start)) : 0;
+  const m = result.payoffMonth[d.key];
+  const linked = cats.find((c) => c.debtKey === d.key);
+  const choices = cats.filter((c) => c.type !== 'income' && (!c.debtKey || c.debtKey === d.key)); // not ones already paying another debt
+  const due = d.dueDay ? nextDue(d.dueDay) : undefined;
+  const payments = [
+    ...txns.filter((t) => t.paysDebt === d.key).map((t) => ({ id: t.id, date: t.date, amount: t.amount, principal: t.debtPrincipal ?? 0, how: t.desc })),
+    ...transfers.filter((t) => refKey(t.to) === d.key).map((t) => ({ id: t.id, date: t.date, amount: t.amount, principal: t.amount, how: 'Payment' })),
+  ]
+    .sort((a, b) => (a.date < b.date ? 1 : -1))
+    .slice(0, 12);
+
+  function newCategory() {
+    const id = uid();
+    saveCat({ id, name: `${d!.name} payment`, type: 'debt', budget: Math.round(d!.min), emoji: d!.emoji });
+    link(id, d!.key);
+    tap('success');
+  }
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
+      <View style={styles.top}>
+        <Tap onPress={() => router.back()} style={styles.iconBtn}>
+          <Icon name="close" size={20} color={colors.ink} />
+        </Tap>
+        <Text style={styles.title} numberOfLines={1}>
+          {d.emoji} {d.name}
+        </Text>
+        <View style={{ width: 40 }} />
+      </View>
+
+      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 50 }}>
+        <Card>
+          <Text style={styles.label}>{d.kind}</Text>
+          <Text style={styles.big}>{money(d.balance, { cents: true })}</Text>
+          <View style={styles.bar}>
+            <View style={[styles.fill, { width: `${Math.max(done * 100, done > 0 ? 3 : 0)}%`, backgroundColor: d.color }]} />
+          </View>
+          <View style={styles.rowBetween}>
+            <Text style={styles.small}>{done > 0 ? `${Math.round(done * 100)}% paid off` : `Started at ${money(start)}`}</Text>
+            <Text style={styles.small}>{m ? `Gone ${monthLabel(m)}` : ''}</Text>
+          </View>
+        </Card>
+
+        <View style={styles.grid}>
+          {[
+            ['APR', `${d.apr}%${d.aprEstimated ? '*' : ''}`],
+            [d.kind === 'Credit card' ? 'Minimum' : 'Payment', `${money(d.min)}${d.minEstimated ? '*' : ''}`],
+            ['Interest this month', `~${money((d.balance * d.apr) / 1200)}`],
+            ['Due', due ? due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'Not set'],
+          ].map(([l, v]) => (
+            <View key={l} style={styles.stat}>
+              <Text style={styles.statLabel}>{l}</Text>
+              <Text style={styles.statVal}>{v}</Text>
+            </View>
+          ))}
+        </View>
+
+        <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+          <Tap onPress={() => router.push({ pathname: '/transfer', params: { kind: d.kind === 'Credit card' ? 'card' : 'loan', to: d.key } })} style={[styles.btn, { backgroundColor: colors.brand }]}>
+            <Text style={[styles.btnText, { color: '#fff' }]}>Pay</Text>
+          </Tap>
+          <Tap onPress={() => router.push({ pathname: '/debt-edit', params: { key: d.key } })} style={styles.btn}>
+            <Text style={styles.btnText}>{d.aprEstimated || d.minEstimated ? 'Add APR & minimum' : 'Edit details'}</Text>
+          </Tap>
+        </View>
+
+        <Text style={styles.section}>Pays this debt automatically</Text>
+        <Card>
+          <Text style={styles.body}>
+            {linked ? (
+              <>
+                When you log a transaction in <Text style={{ fontWeight: '800' }}>{linked.emoji} {linked.name}</Text>, it pays down {d.name} right away. The month’s interest comes out first.
+              </>
+            ) : (
+              `Pick the budget category you log ${d.name} payments under. Each transaction in it will pay down this debt right away, after the month’s interest.`
+            )}
+          </Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
+            {choices.map((c) => (
+              <Chip
+                key={c.id}
+                label={`${c.emoji} ${c.name}`}
+                active={c.debtKey === d.key}
+                onPress={() => {
+                  tap();
+                  link(c.debtKey === d.key ? undefined : c.id, d.key);
+                }}
+                color={colors.brand}
+              />
+            ))}
+          </View>
+          {!linked && (
+            <Tap onPress={newCategory} style={styles.newCat}>
+              <Text style={styles.newCatText}>＋ Create “{d.name} payment” category</Text>
+            </Tap>
+          )}
+        </Card>
+
+        <Text style={styles.section}>Payments</Text>
+        {payments.length ? (
+          <Card style={{ paddingVertical: 4 }}>
+            {payments.map((p, i) => (
+              <View key={p.id} style={[styles.payRow, i > 0 && styles.divider]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.payTitle} numberOfLines={1}>
+                    {p.how}
+                  </Text>
+                  <Text style={styles.small}>
+                    {dayLabel(p.date)}
+                    {p.principal < p.amount ? ` · ${money(p.principal, { cents: true })} to balance, ${money(p.amount - p.principal, { cents: true })} interest` : ''}
+                  </Text>
+                </View>
+                <Text style={styles.payAmt}>{money(p.amount, { cents: true })}</Text>
+              </View>
+            ))}
+          </Card>
+        ) : (
+          <Text style={[styles.small, { marginLeft: 4 }]}>No payments yet.</Text>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14 },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 17, fontWeight: '700', color: colors.ink, flex: 1, textAlign: 'center', marginHorizontal: 8 },
+  label: { fontSize: 14, fontWeight: '600', color: colors.sub },
+  big: { fontSize: 36, fontWeight: '800', color: colors.ink, letterSpacing: -1.2, marginTop: 2 },
+  bar: { height: 10, borderRadius: 5, backgroundColor: colors.track, overflow: 'hidden', marginTop: 14 },
+  fill: { height: 10, borderRadius: 5 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  small: { fontSize: 13, color: colors.sub, marginTop: 6 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 12 },
+  stat: { width: '48.5%', backgroundColor: colors.card, borderRadius: 16, padding: 14 },
+  statLabel: { fontSize: 12, fontWeight: '700', color: colors.sub },
+  statVal: { fontSize: 18, fontWeight: '800', color: colors.ink, marginTop: 4 },
+  btn: { flex: 1, height: 48, borderRadius: 14, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
+  btnText: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  section: { fontSize: 19, fontWeight: '700', color: colors.ink, marginTop: 26, marginBottom: 12, letterSpacing: -0.3 },
+  body: { fontSize: 14, color: colors.sub, lineHeight: 20 },
+  newCat: { marginTop: 6, paddingVertical: 10, alignItems: 'center', borderRadius: 12, backgroundColor: '#ECEAFE' },
+  newCatText: { fontSize: 14, fontWeight: '700', color: colors.brand },
+  payRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
+  divider: { borderTopWidth: 1, borderTopColor: colors.line },
+  payTitle: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  payAmt: { fontSize: 15, fontWeight: '700', color: colors.ink, marginLeft: 10 },
+});

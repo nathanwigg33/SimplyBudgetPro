@@ -4,6 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { monthKey, toISO, uid } from './format';
 import { summarize, worthLines } from './networth';
 import { starterAccounts, starterCategories } from './seed';
+import { getDebts } from './debt';
 import { dueDates, splitAmount, txnId } from './recurring';
 import { Account, Category, DebtPlan, MoneyRef, Recurring, RetirementPlan, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
 
@@ -29,6 +30,8 @@ interface State {
   saveTxn: (t: Omit<Txn, 'id'> & { id?: string }) => void;
   deleteTxn: (id: string) => void;
   saveCategory: (c: Omit<Category, 'id'> & { id?: string }) => void;
+  /** Links a budget category to a debt (or unlinks it with key undefined). One category per debt. */
+  linkCategory: (catId: string | undefined, debtKey: string) => void;
   deleteCategory: (id: string) => void;
   saveAccount: (a: Omit<Account, 'id'> & { id?: string }) => void;
   deleteAccount: (id: string) => void;
@@ -98,9 +101,20 @@ export const useStore = create<State>()(
       setMonth: (month) => set({ month }),
       completeSetup: ({ name, income, categoryIds }) =>
         set({ onboarded: true, name: name.trim(), categories: starterCategories(income, categoryIds), month: monthKey(new Date()) }),
-      saveTxn: (t) => set((s) => ({ txns: upsert(s.txns, t) })),
+      saveTxn: (t) =>
+        set((s) => {
+          const old = t.id ? s.txns.find((x) => x.id === t.id) : undefined;
+          const full = { ...old, ...t, id: t.id ?? uid(), createdAt: old?.createdAt ?? Date.now() } as Txn;
+          return { txns: upsert(s.txns, linkDebt(s, full, old)) };
+        }),
       deleteTxn: (id) => set((s) => ({ txns: s.txns.filter((t) => t.id !== id) })),
       saveCategory: (c) => set((s) => ({ categories: upsert(s.categories, c) })),
+      linkCategory: (catId, debtKey) =>
+        set((s) => ({
+          categories: s.categories.map((c) =>
+            c.id === catId ? { ...c, debtKey } : c.debtKey === debtKey ? { ...c, debtKey: undefined } : c,
+          ),
+        })),
       deleteCategory: (id) => set((s) => ({ categories: s.categories.filter((c) => c.id !== id) })),
       saveAccount: (a) => set((s) => ({ accounts: upsert(s.accounts, a) })),
       deleteAccount: (id) => set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) })),
@@ -125,8 +139,10 @@ export const useStore = create<State>()(
           if (!r) return {};
           const made = recurringTxns(r, date, amount ?? r.amount);
           const ids = new Set(made.map((t) => t.id));
+          let txns = s.txns.filter((t) => !ids.has(t.id));
+          for (const t of made) txns = [...txns, linkDebt({ ...s, txns }, t)];
           return {
-            txns: [...s.txns.filter((t) => !ids.has(t.id)), ...made],
+            txns,
             recurring: s.recurring.map((x) => (x.id === id ? { ...x, lastDone: !x.lastDone || date > x.lastDone ? date : x.lastDone } : x)),
           };
         }),
@@ -151,7 +167,9 @@ export const useStore = create<State>()(
         });
         if (!made.length) return 0;
         const ids = new Set(made.map((t) => t.id));
-        set({ txns: [...s.txns.filter((t) => !ids.has(t.id)), ...made], recurring });
+        let txns = s.txns.filter((t) => !ids.has(t.id));
+        for (const t of made) txns = [...txns, linkDebt({ ...s, txns }, t)];
+        set({ txns, recurring });
         return made.length;
       },
       deleteWorthItem: (id) => set((s) => ({ worthItems: s.worthItems.filter((i) => i.id !== id) })),
@@ -225,4 +243,21 @@ function recurringTxns(r: Recurring, date: string, amount: number): Txn[] {
       recurringId: r.id,
       createdAt: now,
     }));
+}
+
+/**
+ * If a payment's category is linked to a debt, record which debt and how much of it lowered the
+ * balance: the payment minus one month's interest on what's owed (like a lender's statement).
+ */
+function linkDebt(s: Pick<State, 'categories' | 'accounts' | 'worthItems' | 'txns' | 'transfers'>, t: Txn, old?: Txn): Txn {
+  const key = t.direction === 'out' ? s.categories.find((c) => c.id === t.categoryId)?.debtKey : undefined;
+  if (!key) return { ...t, paysDebt: undefined, debtPrincipal: undefined };
+  // Editing without changing the amount or debt keeps the original split.
+  if (old && old.paysDebt === key && old.amount === t.amount && old.debtPrincipal !== undefined) return { ...t, paysDebt: key, debtPrincipal: old.debtPrincipal };
+  const others = s.txns.filter((x) => x.id !== t.id);
+  const debt = getDebts(s.accounts, s.worthItems, others, s.transfers).find((d) => d.key === key);
+  if (!debt) return { ...t, paysDebt: undefined, debtPrincipal: undefined };
+  const interest = Math.round(((debt.balance * debt.apr) / 1200) * 100) / 100;
+  const principal = Math.max(0, Math.min(debt.balance, Math.round((t.amount - interest) * 100) / 100));
+  return { ...t, paysDebt: key, debtPrincipal: principal };
 }
