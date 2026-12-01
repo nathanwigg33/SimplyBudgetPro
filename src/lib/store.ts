@@ -49,6 +49,8 @@ interface State {
   setDebtPlan: (p: Partial<DebtPlan>) => void;
   /** APR, minimum payment and due day for a card or loan (budget account or Worth tab item). */
   setDebtDetails: (ref: MoneyRef, d: { apr?: number; min?: number; dueDay?: number }) => void;
+  /** Sets what you owe on a card or loan to an exact amount (e.g. from a statement). Later payments move it from there. */
+  setDebtBalance: (ref: MoneyRef, amount: number) => void;
   deleteWorthItem: (id: string) => void;
   setRetirement: (p: Partial<RetirementPlan>) => void;
   clearSamples: () => void;
@@ -153,6 +155,20 @@ export const useStore = create<State>()(
             ? { accounts: s.accounts.map((a) => (a.id === ref.id ? { ...a, apr: d.apr, minPayment: d.min, dueDay: d.dueDay } : a)) }
             : { worthItems: s.worthItems.map((i) => (i.id === ref.id ? { ...i, rate: d.apr, payment: d.min, dueDay: d.dueDay } : i)) },
         ),
+      setDebtBalance: (ref, amount) =>
+        set((s) => {
+          const now = Date.now();
+          const today = toISO(new Date());
+          if (ref.type === 'account')
+            return {
+              accounts: s.accounts.map((a) =>
+                a.id === ref.id
+                  ? { ...a, balance: amount, balanceAsOf: today, balanceSeen: s.txns.filter((t) => t.accountId === a.id).map((t) => t.id), balanceSetAt: now }
+                  : a,
+              ),
+            };
+          return { worthItems: s.worthItems.map((i) => (i.id === ref.id ? { ...i, value: amount, updated: today, updatedAt: now } : i)) };
+        }),
       runRecurring: (today) => {
         const s = get();
         let cur: Ledger = s;

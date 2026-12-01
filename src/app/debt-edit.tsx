@@ -23,13 +23,17 @@ export default function DebtEdit() {
   const txns = useStore((s) => s.txns);
   const transfers = useStore((s) => s.transfers);
   const setDetails = useStore((s) => s.setDebtDetails);
+  const setBalance = useStore((s) => s.setDebtBalance);
   const debt = useMemo(() => getDebts(accounts, items, txns, transfers).find((d) => d.key === key), [accounts, items, txns, transfers, key]);
+  const [owed, setOwed] = useState<string | null>(null); // null until you type, so it shows the live balance
   const [apr, setApr] = useState(debt && !debt.aprEstimated ? String(debt.apr) : '');
   const [min, setMin] = useState(debt && !debt.minEstimated ? String(debt.min) : '');
   const [due, setDue] = useState<number | undefined>(debt?.dueDay);
   if (!debt) return null;
   const card = debt.kind === 'Credit card';
   const a = num(apr);
+  const owedVal = owed === null ? undefined : num(owed);
+  const owedChanged = owedVal !== undefined && owedVal >= 0 && Math.abs(owedVal - debt.balance) >= 0.005;
   const m = num(min);
 
   return (
@@ -44,13 +48,27 @@ export default function DebtEdit() {
         <View style={{ width: 40 }} />
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 50 }} keyboardShouldPersistTaps="handled">
-        <Text style={styles.owed}>You owe {money(debt.balance, { cents: true })}</Text>
         <Text style={styles.hint}>Find these on your {card ? 'card statement or in your card’s app' : 'loan statement or lender’s website'}.</Text>
+
+        <Text style={styles.label}>How much you owe</Text>
+        <TextInput
+          value={owed ?? String(debt.balance)}
+          onChangeText={setOwed}
+          keyboardType="decimal-pad"
+          placeholder="$0.00"
+          placeholderTextColor={colors.faint}
+          style={[styles.input, styles.owedInput]}
+        />
+        <Text style={styles.help}>
+          {owedChanged
+            ? `Changes ${money(debt.balance, { cents: true })} → ${money(owedVal!, { cents: true })}. Payments you log after this keep lowering it.`
+            : 'Update this whenever your statement shows a different amount.'}
+        </Text>
 
         <Text style={styles.label}>Interest rate (APR)</Text>
         <TextInput value={apr} onChangeText={setApr} keyboardType="decimal-pad" placeholder={card ? 'e.g. 24.99%' : 'e.g. 6.5%'} placeholderTextColor={colors.faint} style={styles.input} />
         {a !== undefined && a > 0 && (
-          <Text style={styles.help}>That’s about {money((debt.balance * a) / 1200, { cents: true })} in interest this month.</Text>
+          <Text style={styles.help}>That’s about {money(((owedChanged ? owedVal! : debt.balance) * a) / 1200, { cents: true })} in interest this month.</Text>
         )}
 
         <Text style={styles.label}>{card ? 'Minimum payment' : 'Monthly payment'}</Text>
@@ -62,7 +80,7 @@ export default function DebtEdit() {
           placeholderTextColor={colors.faint}
           style={styles.input}
         />
-        {a !== undefined && m !== undefined && m > 0 && m <= (debt.balance * a) / 1200 && (
+        {a !== undefined && m !== undefined && m > 0 && m <= ((owedChanged ? owedVal! : debt.balance) * a) / 1200 && (
           <Text style={[styles.help, { color: colors.bad }]}>This payment doesn’t cover the monthly interest, so the balance would keep growing.</Text>
         )}
 
@@ -79,6 +97,7 @@ export default function DebtEdit() {
           style={{ marginTop: 26 }}
           onPress={() => {
             setDetails(debt.ref, { apr: a, min: m, dueDay: due });
+            if (owedChanged) setBalance(debt.ref, Math.round(owedVal! * 100) / 100);
             tap('success');
             router.back();
           }}
@@ -95,6 +114,7 @@ const styles = StyleSheet.create({
   owed: { fontSize: 24, fontWeight: '800', color: colors.ink, textAlign: 'center', marginTop: 6, letterSpacing: -0.5 },
   hint: { fontSize: 13, color: colors.sub, textAlign: 'center', marginTop: 4 },
   label: { fontSize: 13, fontWeight: '700', color: colors.sub, marginTop: 22, marginBottom: 8, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.6 },
+  owedInput: { height: 60, fontSize: 26, fontWeight: '800' },
   input: { backgroundColor: colors.card, borderRadius: 16, height: 54, paddingHorizontal: 16, fontSize: 18, fontWeight: '700', color: colors.ink, outlineStyle: 'none' } as any,
   help: { fontSize: 13, color: colors.sub, marginTop: 6, marginHorizontal: 4, lineHeight: 18 },
 });
