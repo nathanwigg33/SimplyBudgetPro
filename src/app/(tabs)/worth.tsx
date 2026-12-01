@@ -50,7 +50,7 @@ export default function Worth() {
   const deltaLabel = base && base.date <= cut ? 'in the last 30 days' : 'since you started';
 
   const retire = items.filter((i) => i.group === 'retirement');
-  const retireTotal = lines.filter((l) => l.group === 'retirement').reduce((a, l) => a + l.value, 0);
+  const retireTotal = lines.filter((l) => l.group === 'retirement' && !l.excluded).reduce((a, l) => a + l.value, 0);
   const retireYou = retire.reduce((a, i) => a + (i.monthlyYou ?? 0), 0);
   const retireEmp = retire.reduce((a, i) => a + (i.monthlyEmployer ?? 0), 0);
   const proj = projectRetirement(retireTotal, retireYou + retireEmp, plan);
@@ -76,23 +76,25 @@ export default function Worth() {
         : [rk, stale === 0 ? 'Updated today' : stale === 1 ? 'Updated yesterday' : `Updated ${stale} days ago`].filter(Boolean).join(' · ');
     return (
       <Tap key={l.key} onPress={() => open(l)} style={[styles.row, i > 0 && styles.divider]}>
+        <View style={[{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 6 }, l.excluded && { opacity: 0.45 }]}>
         <EmojiBadge emoji={acctKind?.emoji ?? m.emoji} tint={tint(m.color)} size={38} />
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.rowTitle} numberOfLines={1}>
             {l.name}
           </Text>
-          <Text style={[styles.rowSub, stale > 30 && { color: colors.warn }]} numberOfLines={1}>
-            {sub}
+          <Text style={[styles.rowSub, stale > 30 && !l.excluded && { color: colors.warn }]} numberOfLines={1}>
+            {l.excluded ? 'Not counted in net worth' : sub}
           </Text>
         </View>
-        <Text style={[styles.rowAmt, l.debt && { color: colors.bad }]}>{l.debt ? money(-l.value) : money(l.value)}</Text>
+        <Text style={[styles.rowAmt, l.debt && { color: colors.bad }, l.excluded && { textDecorationLine: 'line-through' }]}>{l.debt ? money(-l.value) : money(l.value)}</Text>
+        </View>
         <Icon name="chevron" size={16} color={colors.faint} />
       </Tap>
     );
   }
 
   function groupBlock(g: { g: string; label: string; color: string; lines: WorthLine[] }, debt: boolean) {
-    const total = g.lines.reduce((a, l) => a + l.value, 0);
+    const total = g.lines.reduce((a, l) => a + (l.excluded ? 0 : l.value), 0);
     return (
       <View key={g.g} style={{ marginBottom: 12 }}>
         <View style={styles.groupHead}>
@@ -226,13 +228,13 @@ export default function Worth() {
                 <>
                   <View style={styles.stack}>
                     {assetsByGroup.map((g) => {
-                      const v = g.lines.reduce((a, l) => a + l.value, 0);
+                      const v = g.lines.reduce((a, l) => a + (l.excluded ? 0 : l.value), 0);
                       return v > 0 ? <View key={g.g} style={{ flex: v, backgroundColor: g.color }} /> : null;
                     })}
                   </View>
                   <View style={styles.legend}>
                     {assetsByGroup.map((g) => {
-                      const v = g.lines.reduce((a, l) => a + l.value, 0);
+                      const v = g.lines.reduce((a, l) => a + (l.excluded ? 0 : l.value), 0);
                       if (v <= 0) return null;
                       return (
                         <View key={g.g} style={styles.legendItem}>

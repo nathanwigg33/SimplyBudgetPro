@@ -79,6 +79,8 @@ export interface WorthItem {
   rate?: number; // interest rate, % per year
   payment?: number; // monthly payment
   dueDay?: number; // day of month the payment is due
+  /** Shown on the Worth tab but left out of the totals (still tracked on the Debt tab). */
+  hideFromNetWorth?: boolean;
 }
 
 export interface WorthSnapshot {

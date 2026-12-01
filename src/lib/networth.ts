@@ -115,11 +115,13 @@ export interface WorthLine {
   accountId?: string;
   item?: WorthItem;
   updated?: string;
+  /** Switched off with "Count toward net worth": listed, but not in any total. */
+  excluded?: boolean;
 }
 
 export function worthLines(accounts: Account[], items: WorthItem[], txns: Txn[], transfers: Transfer[] = []): WorthLine[] {
   const fromAccounts: WorthLine[] = accounts
-    .filter((a) => accountHasBalance(a) && !a.hideFromNetWorth)
+    .filter((a) => accountHasBalance(a))
     .map((a) => ({
       key: `a:${a.id}`,
       name: a.name,
@@ -127,6 +129,7 @@ export function worthLines(accounts: Account[], items: WorthItem[], txns: Txn[],
       debt: accountIsDebt(a),
       group: accountIsDebt(a) ? 'creditCard' : 'cash',
       accountId: a.id,
+      excluded: !!a.hideFromNetWorth,
     }));
   const fromItems: WorthLine[] = items.map((i) => ({
     key: `i:${i.id}`,
@@ -136,6 +139,7 @@ export function worthLines(accounts: Account[], items: WorthItem[], txns: Txn[],
     group: i.group,
     item: i,
     updated: i.updated,
+    excluded: !!i.hideFromNetWorth,
   }));
   return [...fromAccounts, ...fromItems];
 }
@@ -147,6 +151,7 @@ export function summarize(lines: WorthLine[]) {
   const access = { now: 0, soon: 0, locked: 0 };
   let cardDebt = 0;
   for (const l of lines) {
+    if (l.excluded) continue;
     byGroup.set(l.group, (byGroup.get(l.group) ?? 0) + l.value);
     if (l.debt) {
       debts += l.value;

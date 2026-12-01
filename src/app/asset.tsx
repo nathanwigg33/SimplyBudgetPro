@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { Button, Chip, confirmAction, Tap } from '../components/ui';
 import { TransferList } from '../components/TransferList';
@@ -52,6 +52,7 @@ export default function AssetEditor() {
   const [employer, setEmployer] = useState(existing?.monthlyEmployer ? String(existing.monthlyEmployer) : '');
   const [rate, setRate] = useState(existing?.rate !== undefined ? String(existing.rate) : '');
   const [payment, setPayment] = useState(existing?.payment ? String(existing.payment) : '');
+  const [inWorth, setInWorth] = useState(!existing?.hideFromNetWorth);
 
   const groups = owe ? debtGroups : assetGroups;
   const v = num(value);
@@ -80,6 +81,7 @@ export default function AssetEditor() {
       monthlyEmployer: retire ? num(employer) : undefined,
       rate: debt ? num(rate) : undefined,
       payment: debt ? num(payment) : undefined,
+      hideFromNetWorth: !inWorth,
     });
     router.back();
   }
@@ -164,6 +166,16 @@ export default function AssetEditor() {
           </View>
         )}
 
+        <View style={styles.switchRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.switchText}>Count toward net worth</Text>
+            <Text style={styles.help}>
+              {inWorth ? 'Included in your totals.' : isDebt(group) ? 'Left out of net worth, but still in your Debt tab plan.' : 'Still listed on the Worth tab, just left out of the totals.'}
+            </Text>
+          </View>
+          <Switch value={inWorth} onValueChange={setInWorth} trackColor={{ true: colors.brand, false: colors.line }} />
+        </View>
+
         {existing && (isDebt(existing.group) || ['cash', 'investments', 'crypto'].includes(existing.group)) && (
           <>
             <Tap
@@ -218,6 +230,8 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: colors.card, boxShadow: '0px 2px 8px rgba(26,24,80,0.08)' } as any,
   segText: { fontSize: 15, fontWeight: '700', color: colors.sub },
   label: { fontSize: 13, fontWeight: '700', color: colors.sub, marginTop: 18, marginBottom: 8, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.6 },
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginTop: 22 },
+  switchText: { fontSize: 16, fontWeight: '600', color: colors.ink },
   payBtn: { backgroundColor: '#ECEAFE', borderRadius: 16, height: 52, alignItems: 'center', justifyContent: 'center', marginTop: 22 },
   payText: { fontSize: 16, fontWeight: '700', color: colors.brand },
   help: { fontSize: 13, color: colors.sub, marginTop: 4, marginHorizontal: 4, lineHeight: 18 },
