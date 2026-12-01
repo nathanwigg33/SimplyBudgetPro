@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { RecurringRow } from '../components/RecurringBits';
 import { Card, Chip, Tap, tap } from '../components/ui';
-import { getDebts, monthLabel, nextDue, simulate, startAmount, ymLabel } from '../lib/debt';
+import { catDebtKeys, durationLabel, getDebts, monthLabel, nextDue, simulate, startAmount, timeline, ymLabel } from '../lib/debt';
 import { dayLabel, fromISO, money, uid } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
@@ -26,15 +26,19 @@ export default function DebtDetail() {
   const debts = useMemo(() => getDebts(accounts, items, txns, transfers), [accounts, items, txns, transfers]);
   const d = debts.find((x) => x.key === key);
   const result = useMemo(() => simulate(debts.filter((x) => x.balance > 0.005), plan.strategy, plan.extra), [debts, plan.strategy, plan.extra]);
+  const tl = useMemo(() => timeline(debts, result, txns, transfers), [debts, result, txns, transfers]);
   if (!d) return null;
 
   const start = startAmount(d, plan.start);
   const startLabel = d.origDate ? ymLabel(d.origDate) : plan.startedAt ? fromISO(plan.startedAt).toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : 'Start';
   const paid = Math.max(0, start - d.balance);
   const done = start > 0 ? Math.max(0, Math.min(1, (start - d.balance) / start)) : 0;
-  const m = result.payoffMonth[d.key];
-  const linked = cats.find((c) => c.debtKey === d.key);
-  const choices = cats.filter((c) => c.type !== 'income' && (!c.debtKey || c.debtKey === d.key)); // not ones already paying another debt
+  const alone = tl.alone[d.key] ?? Infinity; // paying just its own payment
+  const planned = tl.planned[d.key] ?? Infinity; // with the plan
+  const m = isFinite(alone) ? alone : undefined;
+  const linked = cats.find((c) => catDebtKeys(c).includes(d.key));
+  const choices = cats.filter((c) => c.type !== 'income');
+  const sharing = linked ? catDebtKeys(linked).filter((k) => k !== d.key).map((k) => debts.find((x) => x.key === k)?.name).filter(Boolean) : [];
   const due = d.dueDay ? nextDue(d.dueDay) : undefined;
   const payments = [
     ...txns.filter((t) => t.paysDebt === d.key).map((t) => ({ id: t.id, date: t.date, amount: t.amount, principal: t.debtPrincipal ?? 0, how: t.desc })),
@@ -76,7 +80,7 @@ export default function DebtDetail() {
             <View style={[styles.trackFill, { width: `${done * 100}%`, backgroundColor: d.color }]} />
             <View style={[styles.dot, { left: 0, backgroundColor: d.color }]} />
             <View style={[styles.dot, styles.dotNow, { left: `${done * 100}%`, borderColor: d.color }]} />
-            <View style={[styles.dot, { left: '100%', backgroundColor: m ? colors.good : colors.line }]} />
+            <View style={[styles.dot, { left: '100%', backgroundColor: m !== undefined ? colors.good : colors.line }]} />
           </View>
           <View style={styles.jLabels}>
             <View style={{ alignItems: 'flex-start' }}>
@@ -88,10 +92,28 @@ export default function DebtDetail() {
               <Text style={[styles.jAmt, { color: colors.ink }]}>{money(d.balance)}</Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <Text style={[styles.jWhen, { color: colors.good }]}>{m ? monthLabel(m) : 'Paid off'}</Text>
+              <Text style={[styles.jWhen, { color: colors.good }]}>{m !== undefined ? monthLabel(m) : 'Paid off'}</Text>
               <Text style={[styles.jAmt, { color: colors.good }]}>$0 🎉</Text>
             </View>
           </View>
+          {d.balance > 0.005 && (
+            <View style={styles.whenBox}>
+              <Text style={styles.whenText}>
+                {isFinite(alone) ? (
+                  <>
+                    🗓 Paid off <Text style={{ fontWeight: '800', color: colors.ink }}>{monthLabel(alone)}</Text> paying {money(d.min)}/mo
+                  </>
+                ) : (
+                  `⚠️ ${money(d.min)}/mo doesn’t cover the interest, so this would never be paid off`
+                )}
+              </Text>
+              {isFinite(planned) && planned < alone && (
+                <Text style={[styles.whenText, { color: colors.good, marginTop: 3 }]}>
+                  🚀 <Text style={{ fontWeight: '800' }}>{monthLabel(planned)}</Text> with your plan ({durationLabel(alone - planned)} sooner)
+                </Text>
+              )}
+            </View>
+          )}
           {d.origAmount === undefined && (
             <Tap onPress={() => router.push({ pathname: '/debt-edit', params: { key: d.key } })} style={styles.addStart}>
               <Text style={styles.addStartText}>📍 Add when it started to count what you’ve already paid</Text>
@@ -144,6 +166,7 @@ export default function DebtDetail() {
             {linked ? (
               <>
                 When you log a transaction in <Text style={{ fontWeight: '800' }}>{linked.emoji} {linked.name}</Text>, it pays down {d.name} right away. The month’s interest comes out first.
+                {sharing.length > 0 && ` This category also pays ${sharing.join(', ')}, so you’ll pick which one when you log it.`}
               </>
             ) : (
               `Pick the budget category you log ${d.name} payments under. Each transaction in it will pay down this debt right away, after the month’s interest.`
@@ -154,10 +177,10 @@ export default function DebtDetail() {
               <Chip
                 key={c.id}
                 label={`${c.emoji} ${c.name}`}
-                active={c.debtKey === d.key}
+                active={catDebtKeys(c).includes(d.key)}
                 onPress={() => {
                   tap();
-                  link(c.debtKey === d.key ? undefined : c.id, d.key);
+                  link(catDebtKeys(c).includes(d.key) ? undefined : c.id, d.key);
                 }}
                 color={colors.brand}
               />
@@ -214,6 +237,8 @@ const styles = StyleSheet.create({
   jNow: { position: 'absolute', alignItems: 'center', width: 90, marginLeft: -45 },
   jWhen: { fontSize: 12, fontWeight: '700', color: colors.sub },
   jAmt: { fontSize: 13, fontWeight: '800', color: colors.sub, marginTop: 1 },
+  whenBox: { backgroundColor: colors.bg, borderRadius: 12, padding: 12, marginTop: 14 },
+  whenText: { fontSize: 13, color: colors.sub, lineHeight: 18 },
   addStart: { marginTop: 14, backgroundColor: '#ECEAFE', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
   addStartText: { fontSize: 13, fontWeight: '700', color: colors.brand, textAlign: 'center' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },

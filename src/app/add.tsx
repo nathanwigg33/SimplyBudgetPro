@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Chip, confirmAction, Tap, tap } from '../components/ui';
 import { fromISO, shortDate, toISO } from '../lib/format';
+import { catDebtKeys } from '../lib/debt';
 import { useStore } from '../lib/store';
 import { colors, typeMeta, typeOrder } from '../lib/theme';
 
@@ -101,7 +102,11 @@ export default function AddTxn() {
     return type === 'account' ? accountsAll.find((a) => a.id === id)?.name : itemsAll.find((i) => i.id === id)?.name;
   };
   const isRefund = direction === 'in' && cat && cat.type !== 'income';
-  const canSave = value > 0 && !!catId && !!acctId;
+  // A category that pays several debts (e.g. Student loans) asks which one.
+  const debtChoices = direction === 'out' ? catDebtKeys(cat).filter((k) => debtName(k)) : [];
+  const [pickedDebt, setPickedDebt] = useState<string | undefined>(existing?.paysDebt);
+  const target = debtChoices.length === 1 ? debtChoices[0] : debtChoices.includes(pickedDebt ?? '') ? pickedDebt : undefined;
+  const canSave = value > 0 && !!catId && !!acctId && (debtChoices.length < 2 || !!target);
 
   function save() {
     if (!canSave) return;
@@ -115,6 +120,7 @@ export default function AddTxn() {
       amount: Math.round(value * 100) / 100,
       direction,
       sample: existing?.sample,
+      paysDebt: target,
     });
     router.back();
   }
@@ -214,8 +220,17 @@ export default function AddTxn() {
             );
           })}
         </ScrollView>
-        {direction === 'out' && cat?.debtKey && debtName(cat.debtKey) && (
-          <Text style={styles.linkNote}>🔗 Pays down {debtName(cat.debtKey)} (after this month’s interest)</Text>
+        {debtChoices.length === 1 && <Text style={styles.linkNote}>🔗 Pays down {debtName(debtChoices[0])} (after this month’s interest)</Text>}
+        {debtChoices.length > 1 && (
+          <>
+            <Text style={styles.label}>Which one did you pay?</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20 }}>
+              {debtChoices.map((k) => (
+                <Chip key={k} label={debtName(k)!} active={target === k} onPress={() => setPickedDebt(k)} color={colors.brand} />
+              ))}
+            </View>
+            {!target && <Text style={[styles.linkNote, { color: colors.warn }]}>Pick the loan this payment goes to</Text>}
+          </>
         )}
 
         <Text style={styles.label}>Paid with</Text>

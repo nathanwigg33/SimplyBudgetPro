@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
 import { Card, Tap, tap } from '../../components/ui';
-import { durationLabel, getDebts, monthLabel, simulate, startAmount, ymLabel } from '../../lib/debt';
+import { durationLabel, getDebts, monthLabel, simulate, startAmount, timeline, ymLabel } from '../../lib/debt';
 import { fromISO, money, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
 import { colors } from '../../lib/theme';
@@ -32,6 +32,7 @@ export default function DebtTab() {
   }, [debts.map((d) => d.key).join(), plan.startedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const result = useMemo(() => simulate(debts, plan.strategy, plan.extra), [debts, plan.strategy, plan.extra]);
+  const tl = useMemo(() => timeline(debts, result, txns, transfers), [debts, result, txns, transfers]);
   const startTotal = all.reduce((a, d) => a + startAmount(d, plan.start), 0);
   const paidDown = Math.max(0, startTotal - total);
   const pct = startTotal > 0 ? paidDown / startTotal : 0;
@@ -46,7 +47,7 @@ export default function DebtTab() {
   const focus = [...debts].sort((a, b) =>
     plan.strategy === 'snowball' ? a.balance - b.balance || b.apr - a.apr : b.apr - a.apr || a.balance - b.balance,
   )[0];
-  const ordered = [...debts].sort((a, b) => (result.payoffMonth[a.key] ?? 9999) - (result.payoffMonth[b.key] ?? 9999));
+  const ordered = [...debts].sort((a, b) => (tl.planned[a.key] ?? 9999) - (tl.planned[b.key] ?? 9999) || (tl.alone[a.key] ?? 9999) - (tl.alone[b.key] ?? 9999));
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 50 }} showsVerticalScrollIndicator={false}>
@@ -65,7 +66,7 @@ export default function DebtTab() {
         </Text>
         {debts.length > 0 ? (
           <Text style={[styles.free, result.never && { color: colors.bad }]}>
-            {result.never ? 'Payments don’t cover the interest yet' : `🏁 Debt-free ${monthLabel(result.months)} · ${durationLabel(result.months)}`}
+            {!isFinite(tl.freeIn) ? 'Payments don’t cover the interest yet' : `🏁 Debt-free ${monthLabel(tl.freeIn)} · ${durationLabel(tl.freeIn)}`}
           </Text>
         ) : (
           <Text style={styles.free}>{paidOff.length ? '🎉 You’re debt-free!' : 'Add a card or loan to get your payoff plan.'}</Text>
@@ -123,7 +124,8 @@ export default function DebtTab() {
             {ordered.map((d, i) => {
               const start = startAmount(d, plan.start);
               const done = start > 0 ? Math.max(0, Math.min(1, (start - d.balance) / start)) : 0;
-              const m = result.payoffMonth[d.key];
+              const m = tl.alone[d.key]; // paying just its own payment
+              const p = tl.planned[d.key]; // with the plan
               return (
                 <Tap key={d.key} onPress={() => router.push({ pathname: '/debt-detail', params: { key: d.key } })} style={[styles.debt, i > 0 && styles.divider]}>
                   <View style={styles.rowBetween}>
@@ -143,8 +145,9 @@ export default function DebtTab() {
                     <Text style={styles.pct}>{Math.round(done * 100)}%</Text>
                     {focus?.key === d.key && debts.length > 1 && <Text style={styles.focus}>🎯 Focus</Text>}
                     {recurring.some((r) => r.payDebt === d.key && !r.paused) && <Text style={styles.auto}>🔁 Auto</Text>}
-                    <Text style={styles.gone}>{m ? `gone ${monthLabel(m)}` : result.never ? 'not on track' : ''}</Text>
+                    <Text style={styles.gone}>{isFinite(m) ? `gone ${monthLabel(m)}` : 'payment too low'}</Text>
                   </View>
+                  {isFinite(p) && p < m && <Text style={styles.withPlan}>{monthLabel(p)} with your plan</Text>}
                 </Tap>
               );
             })}
@@ -210,6 +213,7 @@ const styles = StyleSheet.create({
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   bar: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.track, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
+  withPlan: { fontSize: 12, fontWeight: '700', color: colors.good, textAlign: 'right', marginTop: 3 },
   pct: { fontSize: 12, fontWeight: '800', color: colors.ink },
   gone: { fontSize: 12, fontWeight: '700', color: colors.sub, textAlign: 'right' },
   planRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 20, padding: 16, marginTop: 12 },

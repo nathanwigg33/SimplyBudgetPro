@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { Slider } from '../components/Slider';
 import { Card, Tap, tap } from '../components/ui';
-import { durationLabel, getDebts, monthLabel, simulate } from '../lib/debt';
+import { durationLabel, getDebts, monthLabel, simulate, timeline } from '../lib/debt';
 import { money } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
@@ -22,6 +22,9 @@ export default function DebtPlanScreen() {
   const snow = useMemo(() => simulate(debts, 'snowball', plan.extra), [debts, plan.extra]);
   const aval = useMemo(() => simulate(debts, 'avalanche', plan.extra), [debts, plan.extra]);
   const chosen = plan.strategy === 'snowball' ? snow : aval;
+  const tlSnow = useMemo(() => timeline(debts, snow, txns, transfers), [debts, snow, txns, transfers]);
+  const tlAval = useMemo(() => timeline(debts, aval, txns, transfers), [debts, aval, txns, transfers]);
+  const tl = plan.strategy === 'snowball' ? tlSnow : tlAval;
   const base = useMemo(() => simulate(debts, plan.strategy, 0), [debts, plan.strategy]);
   const sooner = isFinite(base.months) && isFinite(chosen.months) ? base.months - chosen.months : 0;
   const saved = isFinite(base.months) && isFinite(chosen.months) ? base.interest - chosen.interest : 0;
@@ -44,10 +47,10 @@ export default function DebtPlanScreen() {
         <Text style={styles.section}>Which debt first?</Text>
         {(
           [
-            ['avalanche', '⛰️', 'Avalanche', 'Highest interest first. You pay the least interest overall.', aval],
-            ['snowball', '❄️', 'Snowball', 'Smallest balance first. Quick wins keep you motivated.', snow],
+            ['avalanche', '⛰️', 'Avalanche', 'Highest interest first. You pay the least interest overall.', aval, tlAval],
+            ['snowball', '❄️', 'Snowball', 'Smallest balance first. Quick wins keep you motivated.', snow, tlSnow],
           ] as const
-        ).map(([k, e, name, blurb, p]) => {
+        ).map(([k, e, name, blurb, p, t]) => {
           const on = plan.strategy === k;
           return (
             <Tap key={k} onPress={() => (tap(), setPlan({ strategy: k }))} style={[styles.option, on && styles.optionOn]}>
@@ -56,7 +59,7 @@ export default function DebtPlanScreen() {
                 <Text style={styles.optName}>{name}</Text>
                 <Text style={styles.optBlurb}>{blurb}</Text>
                 <Text style={styles.optNums}>
-                  {p.never ? 'Not on track yet' : `Debt-free ${monthLabel(p.months)} · ${money(p.interest)} interest`}
+                  {p.never ? 'Not on track yet' : `Debt-free ${monthLabel(t.freeIn)} · ${money(p.interest)} interest`}
                 </Text>
               </View>
               <View style={[styles.radio, on && styles.radioOn]}>{on && <View style={styles.radioDot} />}</View>
@@ -99,7 +102,7 @@ export default function DebtPlanScreen() {
               {chosen.order.map((k, i) => {
                 const d = debts.find((x) => x.key === k);
                 if (!d) return null;
-                const mo = chosen.payoffMonth[k];
+                const mo = tl.planned[k];
                 return (
                   <View key={k} style={[styles.countRow, i > 0 && styles.divider]}>
                     <View style={[styles.num, { backgroundColor: d.color }]}>

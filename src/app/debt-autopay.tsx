@@ -3,7 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { Button, Chip, confirmAction, Tap, tap } from '../components/ui';
-import { getDebts } from '../lib/debt';
+import { catDebtKeys, getDebts } from '../lib/debt';
 import { money, toISO, uid } from '../lib/format';
 import { groupMeta } from '../lib/networth';
 import { useStore } from '../lib/store';
@@ -46,7 +46,7 @@ export default function DebtAutopay() {
   const fixed = parseFloat(amt.replace(/[$,]/g, ''));
   const amount = mode === 'fixed' ? fixed : mode === 'min' ? Math.min(debt.min, debt.balance) : debt.balance;
   const ok = !!from && amount > 0 && !isNaN(amount);
-  const linked = s.categories.find((c) => c.debtKey === debt.key);
+  const linked = s.categories.find((c) => catDebtKeys(c).includes(debt.key));
 
   function onSave() {
     if (!ok) return;

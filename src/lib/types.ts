@@ -8,7 +8,9 @@ export interface Category {
   type: CategoryType;
   budget: number; // monthly
   emoji: string;
-  /** Spending in this category pays down this debt ("account:id" / "item:id"). */
+  /** Spending in this category pays down these debts ("account:id" / "item:id"). With more than one, you pick which. */
+  debtKeys?: string[];
+  /** Older single link, read as debtKeys = [debtKey]. */
   debtKey?: string;
 }
 

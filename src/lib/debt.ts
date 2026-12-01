@@ -1,6 +1,6 @@
 import { accountBalance, groupMeta, isDebt, itemValue } from './networth';
 import { refKey } from './transfers';
-import { Account, MoneyRef, Transfer, Txn, WorthItem } from './types';
+import { Account, Category, MoneyRef, Transfer, Txn, WorthItem } from './types';
 
 export const DEBT_COLORS = ['#E5484D', '#F2711C', '#8A5CF6', '#0EA5E9', '#E5487F', '#E8930C', '#16A36A', '#7C5A3C', '#5B4CF0', '#0F9D8F'];
 export const EST_CARD_APR = 24;
@@ -176,4 +176,46 @@ export function startAmount(d: Debt, firstSeen: Record<string, number>) {
 export function ymLabel(ym: string) {
   const [y, m] = ym.split('-').map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+}
+
+/** Debts that already got a payment this calendar month (so their next one is next month). */
+export function paidThisMonth(txns: Txn[], transfers: Transfer[], now = new Date()) {
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const keys = new Set<string>();
+  for (const t of txns) if (t.paysDebt && t.date.startsWith(ym)) keys.add(t.paysDebt);
+  for (const t of transfers) if (t.kind !== 'move' && t.date.startsWith(ym)) keys.add(refKey(t.to));
+  return keys;
+}
+
+export interface Timeline {
+  /** Months from now (0 = this month) until the last payment, paying only its own payment. Infinity = never. */
+  alone: Record<string, number>;
+  /** Same, following your plan (extra + payments rolling over from paid-off debts). */
+  planned: Record<string, number>;
+  /** Months from now until everything is paid, with the plan. */
+  freeIn: number;
+}
+
+/**
+ * Turns the simulation's payment counts into calendar months. The simulation's first payment is
+ * this month unless one was already made this month; then it's next month.
+ */
+export function timeline(debts: Debt[], plan: Payoff, txns: Txn[], transfers: Transfer[]): Timeline {
+  const paid = paidThisMonth(txns, transfers);
+  const shift = (k: string, n: number | undefined) => (n === undefined ? Infinity : n - (paid.has(k) ? 0 : 1));
+  const alone: Record<string, number> = {};
+  const planned: Record<string, number> = {};
+  for (const d of debts) {
+    if (d.balance <= 0.005) continue;
+    alone[d.key] = shift(d.key, simulate([d], 'avalanche', 0).payoffMonth[d.key]);
+    planned[d.key] = shift(d.key, plan.payoffMonth[d.key]);
+  }
+  const vals = Object.values(planned);
+  return { alone, planned, freeIn: plan.never || !vals.length ? Infinity : Math.max(...vals) };
+}
+
+/** The debts a budget category pays toward. */
+export function catDebtKeys(c?: Category): string[] {
+  if (!c) return [];
+  return c.debtKeys ?? (c.debtKey ? [c.debtKey] : []);
 }
