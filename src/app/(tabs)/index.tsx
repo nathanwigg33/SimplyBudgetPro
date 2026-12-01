@@ -5,6 +5,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { TxnRow } from '../../components/TxnRow';
+import { DebtDueList } from '../../components/DebtDue';
+import { Icon } from '../../components/Icon';
 import { DueList, RecurringRow } from '../../components/RecurringBits';
 import { Bar, Card, EmojiBadge, Pill, Ring, SectionTitle, Tap } from '../../components/ui';
 import { nextDate } from '../../lib/recurring';
@@ -63,9 +65,14 @@ export default function Home() {
       >
         <View style={styles.blobA} />
         <View style={styles.blobB} />
-        <Text style={styles.hello}>
-          {greeting()}{name ? `, ${name}` : ''} 👋
-        </Text>
+        <View style={styles.helloRow}>
+          <Text style={styles.hello}>
+            {greeting()}{name ? `, ${name}` : ''} 👋
+          </Text>
+          <Tap onPress={() => router.navigate('/settings')} style={styles.gear} accessibilityLabel="Settings">
+            <Icon name="gear" size={22} color="#fff" />
+          </Tap>
+        </View>
         <View style={{ marginTop: 14, marginBottom: 18 }}>
           <MonthSwitcher light />
         </View>
@@ -118,6 +125,7 @@ export default function Home() {
 
         {/* Recurring: anything waiting for an OK, then what's coming in the next week */}
         <DueList heading />
+        <DebtDueList />
         {upcoming.length > 0 && (
           <>
             <SectionTitle
@@ -245,6 +253,8 @@ const styles = StyleSheet.create({
   hero: { paddingHorizontal: 22, paddingBottom: 30, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
   blobA: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(255,255,255,0.08)', top: -90, right: -80 },
   blobB: { position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,255,255,0.06)', bottom: -70, left: -40 },
+  helloRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  gear: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', marginRight: -6 },
   hello: { color: 'rgba(255,255,255,0.9)', fontSize: 16, fontWeight: '600' },
   heroRow: { flexDirection: 'row', alignItems: 'center' },
   heroLabel: { color: 'rgba(255,255,255,0.78)', fontSize: 14, fontWeight: '600' },

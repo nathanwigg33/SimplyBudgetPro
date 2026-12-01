@@ -1,0 +1,162 @@
+import { accountBalance, groupMeta, isDebt, itemValue } from './networth';
+import { refKey } from './transfers';
+import { Account, MoneyRef, Transfer, Txn, WorthItem } from './types';
+
+export const DEBT_COLORS = ['#E5484D', '#F2711C', '#8A5CF6', '#0EA5E9', '#E5487F', '#E8930C', '#16A36A', '#7C5A3C', '#5B4CF0', '#0F9D8F'];
+export const EST_CARD_APR = 24;
+
+export interface Debt {
+  key: string;
+  ref: MoneyRef;
+  name: string;
+  emoji: string;
+  kind: string; // "Credit card", "Auto loan"…
+  balance: number;
+  apr: number;
+  min: number;
+  aprEstimated: boolean;
+  minEstimated: boolean;
+  dueDay?: number;
+  color: string;
+}
+
+/** Minimum used when none is saved: like most card issuers, about 2% of the balance, at least $25. */
+export function estimateMin(balance: number, apr: number) {
+  return Math.max(25, Math.round(Math.max(balance * 0.02, (balance * apr) / 1200 + balance * 0.01)));
+}
+
+/** Every debt in the app: credit card budget accounts plus loans and cards added on the Worth tab. */
+export function getDebts(accounts: Account[], items: WorthItem[], txns: Txn[], transfers: Transfer[]): Debt[] {
+  const list: Omit<Debt, 'color'>[] = [];
+  for (const a of accounts) {
+    if (a.kind !== 'credit' || typeof a.balance !== 'number') continue;
+    const balance = Math.max(0, accountBalance(a, txns, transfers));
+    const apr = a.apr ?? EST_CARD_APR;
+    list.push({
+      key: refKey({ type: 'account', id: a.id }),
+      ref: { type: 'account', id: a.id },
+      name: a.name,
+      emoji: '💳',
+      kind: 'Credit card',
+      balance,
+      apr,
+      min: a.minPayment ?? estimateMin(balance, apr),
+      aprEstimated: a.apr === undefined,
+      minEstimated: a.minPayment === undefined,
+      dueDay: a.dueDay,
+    });
+  }
+  for (const i of items) {
+    if (!isDebt(i.group)) continue;
+    const balance = Math.max(0, itemValue(i, transfers, txns));
+    const card = i.group === 'creditCard';
+    const apr = i.rate ?? (card ? EST_CARD_APR : 7);
+    const m = groupMeta(i.group);
+    list.push({
+      key: refKey({ type: 'item', id: i.id }),
+      ref: { type: 'item', id: i.id },
+      name: i.name,
+      emoji: m.emoji,
+      kind: card ? 'Credit card' : m.label,
+      balance,
+      apr,
+      min: i.payment ?? estimateMin(balance, apr),
+      aprEstimated: i.rate === undefined,
+      minEstimated: i.payment === undefined,
+      dueDay: i.dueDay,
+    });
+  }
+  return list.map((d, i) => ({ ...d, color: DEBT_COLORS[i % DEBT_COLORS.length] }));
+}
+
+export interface Payoff {
+  months: number; // until everything is paid off
+  interest: number; // total interest paid
+  payoffMonth: Record<string, number>; // month each debt hits $0 (1 = next month)
+  order: string[]; // keys in the order they get paid off
+  totals: number[]; // total owed now and after each month
+  per: Record<string, number[]>; // each debt's balance now and after each month
+  never: boolean; // payments don't keep up with interest
+  monthly: number; // total paid per month
+}
+
+const MAX_MONTHS = 600;
+
+/**
+ * Month-by-month payoff: interest is added, every debt gets its minimum, and the extra
+ * (plus the minimums of debts already gone, the "rollover") goes to the focus debt:
+ * smallest balance first (snowball) or highest interest first (avalanche).
+ */
+export function simulate(debts: Debt[], strategy: 'snowball' | 'avalanche', extra: number): Payoff {
+  const live = debts.filter((d) => d.balance > 0.005);
+  const bal = new Map(live.map((d) => [d.key, d.balance]));
+  const monthly = live.reduce((a, d) => a + d.min, 0) + Math.max(0, extra);
+  const per: Record<string, number[]> = Object.fromEntries(live.map((d) => [d.key, [d.balance]]));
+  const totals = [live.reduce((a, d) => a + d.balance, 0)];
+  const payoffMonth: Record<string, number> = {};
+  const order: string[] = [];
+  let interest = 0;
+  let m = 0;
+  const rank = (a: Debt, b: Debt) =>
+    strategy === 'snowball' ? bal.get(a.key)! - bal.get(b.key)! || b.apr - a.apr : b.apr - a.apr || bal.get(a.key)! - bal.get(b.key)!;
+
+  while (totals[totals.length - 1] > 0.005 && m < MAX_MONTHS) {
+    m++;
+    const active = live.filter((d) => bal.get(d.key)! > 0.005);
+    for (const d of active) {
+      const i = (bal.get(d.key)! * d.apr) / 1200;
+      interest += i;
+      bal.set(d.key, bal.get(d.key)! + i);
+    }
+    let left = monthly;
+    for (const d of active) {
+      const p = Math.min(d.min, bal.get(d.key)!, left);
+      bal.set(d.key, bal.get(d.key)! - p);
+      left -= p;
+    }
+    for (const d of [...active].sort(rank)) {
+      if (left <= 0.005) break;
+      const p = Math.min(left, bal.get(d.key)!);
+      bal.set(d.key, bal.get(d.key)! - p);
+      left -= p;
+    }
+    for (const d of live) {
+      const b = Math.max(0, bal.get(d.key)!);
+      bal.set(d.key, b < 0.005 ? 0 : b);
+      per[d.key].push(bal.get(d.key)!);
+      if (b < 0.005 && payoffMonth[d.key] === undefined) {
+        payoffMonth[d.key] = m;
+        order.push(d.key);
+      }
+    }
+    totals.push(live.reduce((a, d) => a + bal.get(d.key)!, 0));
+    // Growing for a whole year means the payments never catch up.
+    if (m >= 12 && totals[m] >= totals[m - 12]) return { months: Infinity, interest, payoffMonth, order, totals, per, never: true, monthly };
+  }
+  const never = totals[totals.length - 1] > 0.005;
+  return { months: never ? Infinity : m, interest, payoffMonth, order, totals, per, never, monthly };
+}
+
+/** "Mar 2029" for N months from now. */
+export function monthLabel(n: number, from = new Date()) {
+  const d = new Date(from.getFullYear(), from.getMonth() + n, 1);
+  return d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+}
+
+/** "2 yrs 4 mos" */
+export function durationLabel(n: number) {
+  if (!isFinite(n)) return 'never at this rate';
+  const y = Math.floor(n / 12);
+  const mo = n % 12;
+  const parts = [y ? `${y} yr${y > 1 ? 's' : ''}` : '', mo ? `${mo} mo${mo > 1 ? 's' : ''}` : ''].filter(Boolean);
+  return parts.join(' ') || 'this month';
+}
+
+/** Next due date (YYYY-MM-DD) for a due day of the month, on or after today. */
+export function nextDue(dueDay: number, today = new Date()) {
+  const make = (y: number, m: number) => new Date(y, m, Math.min(dueDay, new Date(y, m + 1, 0).getDate()));
+  let d = make(today.getFullYear(), today.getMonth());
+  const t = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  if (d < t) d = make(today.getFullYear(), today.getMonth() + 1);
+  return d;
+}

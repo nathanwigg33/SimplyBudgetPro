@@ -76,7 +76,11 @@ export default function Settings() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 50 }} keyboardShouldPersistTaps="handled">
-      <Text style={styles.h1}>You</Text>
+      <Tap onPress={() => router.navigate('/')} style={styles.backRow} accessibilityLabel="Back to Home">
+        <Icon name="back" size={18} color={colors.brand} />
+        <Text style={styles.backText}>Home</Text>
+      </Tap>
+      <Text style={styles.h1}>Settings</Text>
 
       <Card style={{ marginTop: 16, flexDirection: 'row', alignItems: 'center' }}>
         <View style={styles.avatar}>
@@ -272,6 +276,8 @@ export default function Settings() {
 }
 
 const styles = StyleSheet.create({
+  backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 6, marginBottom: 4 },
+  backText: { fontSize: 16, fontWeight: '700', color: colors.brand },
   h1: { fontSize: 32, fontWeight: '800', color: colors.ink, letterSpacing: -0.8 },
   avatar: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center' },
   avatarText: { color: '#fff', fontSize: 24, fontWeight: '800' },

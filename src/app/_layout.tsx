@@ -42,6 +42,7 @@ export default function RootLayout() {
           <Stack.Screen name="recurring" options={{ presentation: 'modal' }} />
           <Stack.Screen name="recurring-edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="recurring-confirm" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="debt-edit" options={{ presentation: 'modal' }} />
         </Stack>
       )}
     </SafeAreaProvider>

@@ -69,6 +69,7 @@ export function docOf(s = useStore.getState()): SyncDoc {
     worthItems: s.worthItems,
     transfers: s.transfers,
     recurring: s.recurring,
+    debtPlan: s.debtPlan,
     snapshots: s.snapshots,
     retirement: s.retirement,
   };
@@ -76,7 +77,7 @@ export function docOf(s = useStore.getState()): SyncDoc {
 
 function apply(doc: SyncDoc) {
   // Copies saved before transfers existed simply have none.
-  useStore.setState({ ...(doc as any), transfers: doc.transfers ?? [], recurring: doc.recurring ?? [] });
+  useStore.setState({ ...(doc as any), transfers: doc.transfers ?? [], recurring: doc.recurring ?? [], debtPlan: doc.debtPlan ?? useStore.getState().debtPlan });
 }
 
 // ---------- the engine ----------

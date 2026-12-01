@@ -5,7 +5,7 @@ import { monthKey, toISO, uid } from './format';
 import { summarize, worthLines } from './networth';
 import { starterAccounts, starterCategories } from './seed';
 import { dueDates, splitAmount, txnId } from './recurring';
-import { Account, Category, Recurring, RetirementPlan, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
+import { Account, Category, DebtPlan, MoneyRef, Recurring, RetirementPlan, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
 
 interface State {
   onboarded: boolean; // false until the person finishes setup (or restores a backup)
@@ -19,6 +19,7 @@ interface State {
   worthItems: WorthItem[];
   transfers: Transfer[];
   recurring: Recurring[];
+  debtPlan: DebtPlan;
   snapshots: WorthSnapshot[];
   retirement: RetirementPlan;
 
@@ -42,6 +43,9 @@ interface State {
   skipRecurring: (id: string, date: string) => void;
   /** Logs every automatic item whose date has come. */
   runRecurring: (today: string) => number;
+  setDebtPlan: (p: Partial<DebtPlan>) => void;
+  /** APR, minimum payment and due day for a card or loan (budget account or Worth tab item). */
+  setDebtDetails: (ref: MoneyRef, d: { apr?: number; min?: number; dueDay?: number }) => void;
   deleteWorthItem: (id: string) => void;
   setRetirement: (p: Partial<RetirementPlan>) => void;
   clearSamples: () => void;
@@ -55,6 +59,7 @@ interface State {
     worthItems?: WorthItem[];
     transfers?: Transfer[];
     recurring?: Recurring[];
+    debtPlan?: DebtPlan;
     snapshots?: WorthSnapshot[];
     retirement?: RetirementPlan;
   }) => void;
@@ -77,6 +82,7 @@ const blank = () => ({
   worthItems: [] as WorthItem[],
   transfers: [] as Transfer[],
   recurring: [] as Recurring[],
+  debtPlan: { strategy: 'avalanche', extra: 0, start: {}, celebrated: [] } as DebtPlan,
   snapshots: [] as WorthSnapshot[],
   retirement: { retireAge: 65, growth: 7 } as RetirementPlan,
 });
@@ -126,6 +132,13 @@ export const useStore = create<State>()(
         }),
       skipRecurring: (id, date) =>
         set((s) => ({ recurring: s.recurring.map((x) => (x.id === id ? { ...x, lastDone: !x.lastDone || date > x.lastDone ? date : x.lastDone } : x)) })),
+      setDebtPlan: (p) => set((s) => ({ debtPlan: { ...s.debtPlan, ...p } })),
+      setDebtDetails: (ref, d) =>
+        set((s) =>
+          ref.type === 'account'
+            ? { accounts: s.accounts.map((a) => (a.id === ref.id ? { ...a, apr: d.apr, minPayment: d.min, dueDay: d.dueDay } : a)) }
+            : { worthItems: s.worthItems.map((i) => (i.id === ref.id ? { ...i, rate: d.apr, payment: d.min, dueDay: d.dueDay } : i)) },
+        ),
       runRecurring: (today) => {
         const s = get();
         const made: Txn[] = [];
@@ -155,6 +168,7 @@ export const useStore = create<State>()(
           worthItems: d.worthItems ?? [],
           transfers: d.transfers ?? [],
           recurring: d.recurring ?? [],
+          debtPlan: d.debtPlan ?? s.debtPlan,
           snapshots: d.snapshots ?? [],
           retirement: d.retirement ?? s.retirement,
           month: monthKey(new Date()),

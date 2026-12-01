@@ -45,6 +45,10 @@ export interface AccountBalance {
   balanceSeen?: string[];
   /** When the balance was entered (ms). Transfers made after this move it. */
   balanceSetAt?: number;
+  // Credit card details for the Debt tab
+  apr?: number; // % per year
+  minPayment?: number;
+  dueDay?: number; // day of month the payment is due
   hideFromNetWorth?: boolean;
 }
 
@@ -69,6 +73,7 @@ export interface WorthItem {
   // debt extras
   rate?: number; // interest rate, % per year
   payment?: number; // monthly payment
+  dueDay?: number; // day of month the payment is due
 }
 
 export interface WorthSnapshot {
@@ -128,4 +133,13 @@ export interface Recurring {
   split?: SplitPart[]; // income only
   lastDone?: string; // YYYY-MM-DD of the latest date already logged or skipped
   paused?: boolean;
+}
+
+/** Settings and history for the Debt tab. */
+export interface DebtPlan {
+  strategy: 'snowball' | 'avalanche';
+  extra: number; // extra paid toward debt each month, on top of minimums
+  startedAt?: string; // YYYY-MM-DD the tracker started
+  start: Record<string, number>; // each debt's balance when first tracked (key = "account:id" / "item:id")
+  celebrated: string[]; // debts whose payoff was already celebrated
 }

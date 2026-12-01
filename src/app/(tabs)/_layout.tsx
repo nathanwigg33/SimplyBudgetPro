@@ -15,15 +15,17 @@ const TABS: Record<string, { icon: IconName; label: string }> = {
   budget: { icon: 'budget', label: 'Budget' },
   activity: { icon: 'activity', label: 'Activity' },
   worth: { icon: 'worth', label: 'Worth' },
-  settings: { icon: 'user', label: 'You' },
+  debt: { icon: 'debt', label: 'Debt' },
 };
 
 function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const routes = state.routes as { key: string; name: string }[];
-  const items = routes.map((r, i) => {
+  // Settings isn't in the bar; it opens from the gear on Home.
+  const items = routes.flatMap((r, i) => {
     const focused = state.index === i;
     const t = TABS[r.name];
+    if (!t) return [];
     return (
       <Tap key={r.key} style={styles.item} onPress={() => !focused && navigateToTab(r.key)}>
         <Icon name={t.icon} size={24} color={focused ? colors.brand : colors.faint} strokeWidth={focused ? 2.3 : 1.9} />
@@ -53,6 +55,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="budget" />
       <Tabs.Screen name="activity" />
       <Tabs.Screen name="worth" />
+      <Tabs.Screen name="debt" />
       <Tabs.Screen name="settings" />
     </Tabs>
   );
