@@ -25,6 +25,7 @@ export default function Settings() {
   const restore = useStore((s) => s.restore);
   const [note, setNote] = useState('');
   const email = useAuth((s) => s.email);
+  const recurringCount = useStore((s) => s.recurring.length);
   const sync = useSync();
   const syncText =
     sync.status === 'syncing'
@@ -138,6 +139,20 @@ export default function Settings() {
           );
         })}
       </Card>
+
+      <SectionTitle>Recurring</SectionTitle>
+      <Tap onPress={() => router.push('/recurring')}>
+        <Card style={styles.row}>
+          <Text style={{ fontSize: 22, width: 34 }}>🔁</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Bills & paychecks</Text>
+            <Text style={styles.rowSub}>
+              {recurringCount ? `${recurringCount} set up · rent, paychecks, subscriptions` : 'Set up rent, paychecks and subscriptions to log themselves'}
+            </Text>
+          </View>
+          <Icon name="chevron" size={16} color={colors.faint} />
+        </Card>
+      </Tap>
 
       <SectionTitle>Categories</SectionTitle>
       <Tap onPress={() => router.navigate('/budget')}>

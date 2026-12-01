@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { api, ApiError } from './api';
 import { docsEqual, merge, SyncDoc } from './merge';
+import { toISO } from './format';
 import { useStore } from './store';
 
 // ---------- who is signed in ----------
@@ -67,6 +68,7 @@ export function docOf(s = useStore.getState()): SyncDoc {
     txns: s.txns,
     worthItems: s.worthItems,
     transfers: s.transfers,
+    recurring: s.recurring,
     snapshots: s.snapshots,
     retirement: s.retirement,
   };
@@ -74,7 +76,7 @@ export function docOf(s = useStore.getState()): SyncDoc {
 
 function apply(doc: SyncDoc) {
   // Copies saved before transfers existed simply have none.
-  useStore.setState({ ...(doc as any), transfers: doc.transfers ?? [] });
+  useStore.setState({ ...(doc as any), transfers: doc.transfers ?? [], recurring: doc.recurring ?? [] });
 }
 
 // ---------- the engine ----------
@@ -165,10 +167,13 @@ export async function pull() {
       await saveMeta();
     }
     useSync.setState({ status: 'idle', lastSynced: Date.now(), error: undefined });
-    schedulePush(300); // send anything changed here (including edits made while offline)
   } catch (e) {
     fail(e);
   }
+  // Log recurring items whose day has come: after downloading, so a payday another device
+  // already logged isn't logged twice (ids are also fixed per date, as a backstop).
+  if (running) useStore.getState().runRecurring(toISO(new Date()));
+  schedulePush(300); // send anything changed here (including edits made while offline)
 }
 
 export async function startSync() {

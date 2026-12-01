@@ -66,8 +66,14 @@ export function transferDelta(ref: MoneyRef, debt: boolean, since: number | unde
   return d;
 }
 
-export function itemValue(i: WorthItem, transfers: Transfer[]) {
-  const v = i.value + transferDelta({ type: 'item', id: i.id }, isDebt(i.group), i.updatedAt, transfers);
+export function itemValue(i: WorthItem, transfers: Transfer[], txns: Txn[] = []) {
+  let v = i.value + transferDelta({ type: 'item', id: i.id }, isDebt(i.group), i.updatedAt, transfers);
+  // Paychecks split into this item (logged after its value was last typed in).
+  for (const t of txns) {
+    if (t.itemId !== i.id || (t.createdAt ?? 0) <= (i.updatedAt ?? 0)) continue;
+    const inflow = t.direction === 'in' ? t.amount : -t.amount;
+    v += isDebt(i.group) ? -inflow : inflow;
+  }
   return Math.round(v * 100) / 100;
 }
 
@@ -115,7 +121,7 @@ export function worthLines(accounts: Account[], items: WorthItem[], txns: Txn[],
   const fromItems: WorthLine[] = items.map((i) => ({
     key: `i:${i.id}`,
     name: i.name,
-    value: itemValue(i, transfers),
+    value: itemValue(i, transfers, txns),
     debt: isDebt(i.group),
     group: i.group,
     item: i,

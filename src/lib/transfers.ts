@@ -33,7 +33,7 @@ export function moneyOptions(accounts: Account[], items: WorthItem[], txns: Txn[
       key: `item:${i.id}`,
       name: i.name,
       emoji: groupMeta(i.group).emoji,
-      value: itemValue(i, transfers),
+      value: itemValue(i, transfers, txns),
       role: i.group === 'creditCard' ? 'card' : isDebt(i.group) ? 'loan' : i.group === 'cash' ? 'cash' : 'invest',
       payment: i.payment,
     }));

@@ -4,7 +4,8 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { monthKey, toISO, uid } from './format';
 import { summarize, worthLines } from './networth';
 import { starterAccounts, starterCategories } from './seed';
-import { Account, Category, RetirementPlan, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
+import { dueDates, splitAmount, txnId } from './recurring';
+import { Account, Category, Recurring, RetirementPlan, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
 
 interface State {
   onboarded: boolean; // false until the person finishes setup (or restores a backup)
@@ -17,6 +18,7 @@ interface State {
   hydrated: boolean;
   worthItems: WorthItem[];
   transfers: Transfer[];
+  recurring: Recurring[];
   snapshots: WorthSnapshot[];
   retirement: RetirementPlan;
 
@@ -33,6 +35,13 @@ interface State {
   saveWorthItem: (i: Omit<WorthItem, 'id' | 'updated' | 'updatedAt'> & { id?: string; reanchor?: boolean }) => void;
   saveTransfer: (t: Omit<Transfer, 'id' | 'createdAt'> & { id?: string }) => void;
   deleteTransfer: (id: string) => void;
+  saveRecurring: (r: Omit<Recurring, 'id'> & { id?: string }) => void;
+  deleteRecurring: (id: string) => void;
+  /** Logs one date of a recurring item (optionally with a different amount this time). */
+  logRecurring: (id: string, date: string, amount?: number) => void;
+  skipRecurring: (id: string, date: string) => void;
+  /** Logs every automatic item whose date has come. */
+  runRecurring: (today: string) => number;
   deleteWorthItem: (id: string) => void;
   setRetirement: (p: Partial<RetirementPlan>) => void;
   clearSamples: () => void;
@@ -45,6 +54,7 @@ interface State {
     warnAt?: number;
     worthItems?: WorthItem[];
     transfers?: Transfer[];
+    recurring?: Recurring[];
     snapshots?: WorthSnapshot[];
     retirement?: RetirementPlan;
   }) => void;
@@ -66,13 +76,14 @@ const blank = () => ({
   month: monthKey(new Date()),
   worthItems: [] as WorthItem[],
   transfers: [] as Transfer[],
+  recurring: [] as Recurring[],
   snapshots: [] as WorthSnapshot[],
   retirement: { retireAge: 65, growth: 7 } as RetirementPlan,
 });
 
 export const useStore = create<State>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       ...blank(),
       warnAt: 0.9,
       hydrated: false,
@@ -100,6 +111,36 @@ export const useStore = create<State>()(
           return { transfers: upsert(s.transfers, { ...t, createdAt: old?.createdAt ?? Date.now() }) };
         }),
       deleteTransfer: (id) => set((s) => ({ transfers: s.transfers.filter((t) => t.id !== id) })),
+      saveRecurring: (r) => set((s) => ({ recurring: upsert(s.recurring, r) })),
+      deleteRecurring: (id) => set((s) => ({ recurring: s.recurring.filter((r) => r.id !== id) })),
+      logRecurring: (id, date, amount) =>
+        set((s) => {
+          const r = s.recurring.find((x) => x.id === id);
+          if (!r) return {};
+          const made = recurringTxns(r, date, amount ?? r.amount);
+          const ids = new Set(made.map((t) => t.id));
+          return {
+            txns: [...s.txns.filter((t) => !ids.has(t.id)), ...made],
+            recurring: s.recurring.map((x) => (x.id === id ? { ...x, lastDone: !x.lastDone || date > x.lastDone ? date : x.lastDone } : x)),
+          };
+        }),
+      skipRecurring: (id, date) =>
+        set((s) => ({ recurring: s.recurring.map((x) => (x.id === id ? { ...x, lastDone: !x.lastDone || date > x.lastDone ? date : x.lastDone } : x)) })),
+      runRecurring: (today) => {
+        const s = get();
+        const made: Txn[] = [];
+        const recurring = s.recurring.map((r) => {
+          if (!r.auto) return r;
+          const dates = dueDates(r, today);
+          if (!dates.length) return r;
+          for (const d of dates) made.push(...recurringTxns(r, d, r.amount));
+          return { ...r, lastDone: dates[dates.length - 1] };
+        });
+        if (!made.length) return 0;
+        const ids = new Set(made.map((t) => t.id));
+        set({ txns: [...s.txns.filter((t) => !ids.has(t.id)), ...made], recurring });
+        return made.length;
+      },
       deleteWorthItem: (id) => set((s) => ({ worthItems: s.worthItems.filter((i) => i.id !== id) })),
       setRetirement: (p) => set((s) => ({ retirement: { ...s.retirement, ...p } })),
       clearSamples: () => set((s) => ({ txns: s.txns.filter((t) => !t.sample) })),
@@ -113,6 +154,7 @@ export const useStore = create<State>()(
           txns: d.txns,
           worthItems: d.worthItems ?? [],
           transfers: d.transfers ?? [],
+          recurring: d.recurring ?? [],
           snapshots: d.snapshots ?? [],
           retirement: d.retirement ?? s.retirement,
           month: monthKey(new Date()),
@@ -150,3 +192,23 @@ function recordSnapshot(s: State) {
   useStore.setState({ snapshots: [...rest, { date: today, assets, debts }] });
 }
 useStore.subscribe(recordSnapshot);
+
+/** The transaction(s) one date of a recurring item creates: one per account when a paycheck is split. */
+function recurringTxns(r: Recurring, date: string, amount: number): Txn[] {
+  const pieces = r.direction === 'in' && r.split?.length ? splitAmount(amount, r.split) : [{ ref: r.to, amount }];
+  const now = Date.now();
+  return pieces
+    .filter((p) => p.amount > 0)
+    .map((p, i) => ({
+      id: txnId(r, date, i),
+      date,
+      desc: r.desc,
+      categoryId: r.categoryId,
+      accountId: p.ref.type === 'account' ? p.ref.id : '',
+      itemId: p.ref.type === 'item' ? p.ref.id : undefined,
+      amount: p.amount,
+      direction: r.direction,
+      recurringId: r.id,
+      createdAt: now,
+    }));
+}

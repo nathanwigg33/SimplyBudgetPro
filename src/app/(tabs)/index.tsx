@@ -5,8 +5,10 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { TxnRow } from '../../components/TxnRow';
+import { DueList, RecurringRow } from '../../components/RecurringBits';
 import { Bar, Card, EmojiBadge, Pill, Ring, SectionTitle, Tap } from '../../components/ui';
-import { greeting, money, shortDate } from '../../lib/format';
+import { nextDate } from '../../lib/recurring';
+import { greeting, money, shortDate, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
 import { colors, typeMeta, typeOrder } from '../../lib/theme';
 import { useSummary } from '../../lib/useSummary';
@@ -15,6 +17,16 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const name = useStore((s) => s.name);
   const accounts = useStore((s) => s.accounts);
+  const recurring = useStore((s) => s.recurring);
+  const weekOut = new Date();
+  weekOut.setDate(weekOut.getDate() + 7);
+  const upcoming = recurring
+    .filter((r) => !r.paused)
+    .map((r) => ({ r, next: nextDate(r) }))
+    .filter((x) => x.next && x.next > toISO(new Date()) && x.next <= toISO(weekOut)) // today's are under "Needs your OK" or already logged
+    .sort((a, b) => (a.next! < b.next! ? -1 : 1))
+    .slice(0, 4)
+    .map((x) => x.r);
   const s = useSummary();
 
   const over = s.leftInBudget < 0;
@@ -103,6 +115,27 @@ export default function Home() {
           <Pill label={mood.text} color={mood.color} bg={mood.bg} />
           {s.daysSoFar > 0 && <Text style={styles.avg}>  Avg {money(s.avgPerDay)}/day so far</Text>}
         </View>
+
+        {/* Recurring: anything waiting for an OK, then what's coming in the next week */}
+        <DueList heading />
+        {upcoming.length > 0 && (
+          <>
+            <SectionTitle
+              right={
+                <Tap onPress={() => router.push('/recurring')}>
+                  <Text style={{ color: colors.brand, fontWeight: '700', fontSize: 14 }}>See all</Text>
+                </Tap>
+              }
+            >
+              Coming up
+            </SectionTitle>
+            <Card style={{ paddingVertical: 2 }}>
+              {upcoming.map((r, i) => (
+                <RecurringRow key={r.id} r={r} first={i === 0} />
+              ))}
+            </Card>
+          </>
+        )}
 
         {/* Heads up */}
         {watch.length > 0 && (

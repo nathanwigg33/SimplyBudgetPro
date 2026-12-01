@@ -14,6 +14,7 @@ export interface SyncDoc {
   txns: { id: string }[];
   worthItems: { id: string }[];
   transfers?: { id: string }[];
+  recurring?: { id: string }[];
   snapshots: { date: string }[];
   retirement: unknown;
 }
@@ -24,6 +25,7 @@ const LISTS: { k: keyof SyncDoc; key: string }[] = [
   { k: 'txns', key: 'id' },
   { k: 'worthItems', key: 'id' },
   { k: 'transfers', key: 'id' },
+  { k: 'recurring', key: 'id' },
   { k: 'snapshots', key: 'date' },
 ];
 const SCALARS: (keyof SyncDoc)[] = ['onboarded', 'name', 'warnAt', 'retirement'];

@@ -28,6 +28,12 @@ export interface Txn {
   direction: 'in' | 'out';
   note?: string;
   sample?: boolean;
+  /** Set when a recurring item created this transaction. */
+  recurringId?: string;
+  /** Deposit into a Worth tab item (e.g. a savings account added there) instead of a budget account. */
+  itemId?: string;
+  /** When it was logged (ms); decides whether it moves a Worth tab item's value. */
+  createdAt?: number;
 }
 
 /** Budget accounts can carry a balance so they count toward net worth. */
@@ -95,4 +101,31 @@ export interface Transfer {
   from: MoneyRef;
   to: MoneyRef;
   note?: string;
+}
+
+export type Freq = 'monthly' | 'twiceMonthly' | 'biweekly' | 'weekly' | 'yearly';
+
+/** One slice of a split deposit: a percent of the paycheck, a fixed amount, or whatever is left. */
+export interface SplitPart {
+  ref: MoneyRef; // budget account or Worth tab item
+  mode: 'percent' | 'fixed' | 'rest';
+  value: number; // percent (0-100) or dollars; ignored for 'rest'
+}
+
+/** Something that happens on a schedule: rent, a paycheck, a subscription. */
+export interface Recurring {
+  id: string;
+  desc: string;
+  categoryId: string;
+  direction: 'in' | 'out';
+  amount: number;
+  freq: Freq;
+  day?: number; // monthly / twiceMonthly: day of month (31 = last day)
+  day2?: number; // twiceMonthly: second day
+  start: string; // YYYY-MM-DD: first date it can happen; anchors weekly, every-2-weeks and yearly
+  auto: boolean; // true: logs itself; false: asks you to confirm the amount
+  to: MoneyRef; // the account it comes out of / goes into (when not split)
+  split?: SplitPart[]; // income only
+  lastDone?: string; // YYYY-MM-DD of the latest date already logged or skipped
+  paused?: boolean;
 }

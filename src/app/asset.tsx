@@ -38,7 +38,8 @@ export default function AssetEditor() {
   const del = useStore((s) => s.deleteWorthItem);
   const existing = params.id ? items.find((i) => i.id === params.id) : undefined;
   const transfers = useStore((s) => s.transfers);
-  const live = existing ? itemValue(existing, transfers) : undefined; // includes payments made since it was last updated
+  const allTxns = useStore((s) => s.txns);
+  const live = existing ? itemValue(existing, transfers, allTxns) : undefined; // includes payments made since it was last updated
 
   const [owe, setOwe] = useState(existing ? isDebt(existing.group) : params.debt === '1' || (params.group ? isDebt(params.group) : false));
   const [group, setGroup] = useState<WorthGroup>(existing?.group ?? params.group ?? (owe ? 'creditCard' : 'cash'));

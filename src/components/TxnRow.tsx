@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { money } from '../lib/format';
+import { useStore } from '../lib/store';
 import { colors, typeMeta } from '../lib/theme';
 import { Account, Category, Txn } from '../lib/types';
 import { EmojiBadge, Tap } from './ui';
@@ -10,6 +11,7 @@ export function TxnRow({ t, cat, acct, showDate }: { t: Txn; cat?: Category; acc
   const meta = cat ? typeMeta[cat.type] : typeMeta.variable;
   const isIn = t.direction === 'in';
   const isRefund = isIn && cat?.type !== 'income';
+  const itemName = useStore((s) => (t.itemId ? s.worthItems.find((i) => i.id === t.itemId)?.name : undefined));
   return (
     <Tap onPress={() => router.push({ pathname: '/add', params: { id: t.id } })} style={styles.row}>
       <EmojiBadge emoji={cat?.emoji ?? '❔'} tint={meta.tint} size={42} />
@@ -18,7 +20,8 @@ export function TxnRow({ t, cat, acct, showDate }: { t: Txn; cat?: Category; acc
           {t.desc || cat?.name || 'Transaction'}
         </Text>
         <Text style={styles.sub} numberOfLines={1}>
-          {[showDate, cat?.name, acct?.name].filter(Boolean).join(' · ')}
+          {t.recurringId ? '🔁 ' : ''}
+          {[showDate, cat?.name, acct?.name ?? itemName].filter(Boolean).join(' · ')}
           {isRefund ? ' · Refund' : ''}
         </Text>
       </View>
