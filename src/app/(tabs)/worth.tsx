@@ -1,10 +1,10 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
-import { Bar, Card, EmojiBadge, Pill, SectionTitle, Tap } from '../../components/ui';
+import { Card, EmojiBadge, SectionTitle, Tap } from '../../components/ui';
 import { TransferList } from '../../components/TransferList';
 import { WorthChart } from '../../components/WorthChart';
 import { money, toISO } from '../../lib/format';
@@ -14,7 +14,6 @@ import {
   daysSince,
   debtGroups,
   groupMeta,
-  projectRetirement,
   retirementKinds,
   summarize,
   WorthLine,
@@ -34,8 +33,6 @@ export default function Worth() {
   const txns = useStore((s) => s.txns);
   const transfers = useStore((s) => s.transfers);
   const snapshots = useStore((s) => s.snapshots);
-  const plan = useStore((s) => s.retirement);
-  const setPlan = useStore((s) => s.setRetirement);
 
   const lines = useMemo(() => worthLines(accounts, items, txns, transfers), [accounts, items, txns, transfers]);
   const sum = useMemo(() => summarize(lines), [lines]);
@@ -51,9 +48,6 @@ export default function Worth() {
 
   const retire = items.filter((i) => i.group === 'retirement');
   const retireTotal = lines.filter((l) => l.group === 'retirement' && !l.excluded).reduce((a, l) => a + l.value, 0);
-  const retireYou = retire.reduce((a, i) => a + (i.monthlyYou ?? 0), 0);
-  const retireEmp = retire.reduce((a, i) => a + (i.monthlyEmployer ?? 0), 0);
-  const proj = projectRetirement(retireTotal, retireYou + retireEmp, plan);
 
   const assetsByGroup = assetGroups.map((g) => ({ ...g, lines: lines.filter((l) => !l.debt && l.group === g.g) })).filter((g) => g.lines.length);
   const debtsByGroup = debtGroups.map((g) => ({ ...g, lines: lines.filter((l) => l.debt && l.group === g.g) })).filter((g) => g.lines.length);
@@ -253,83 +247,14 @@ export default function Worth() {
         )}
 
         {retire.length > 0 && (
-          <>
-            <SectionTitle>Retirement</SectionTitle>
-            <Card>
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-                <View>
-                  <Text style={styles.rowSub}>Saved so far</Text>
-                  <Text style={styles.bigNum}>{money(retireTotal)}</Text>
-                </View>
-                <Pill label={`${retire.length} account${retire.length > 1 ? 's' : ''}`} color={colors.brand} bg="#ECEAFE" />
-              </View>
-              {(retireYou > 0 || retireEmp > 0) && (
-                <View style={{ marginTop: 14 }}>
-                  <View style={styles.contribRow}>
-                    <Text style={styles.rowSub}>You add</Text>
-                    <Text style={styles.rowAmt}>{money(retireYou)}/mo</Text>
-                  </View>
-                  <View style={styles.contribRow}>
-                    <Text style={styles.rowSub}>Employer adds</Text>
-                    <Text style={[styles.rowAmt, { color: colors.good }]}>{money(retireEmp)}/mo</Text>
-                  </View>
-                  <View style={{ marginTop: 8 }}>
-                    <Bar pct={retireYou + retireEmp > 0 ? retireYou / (retireYou + retireEmp) : 0} color={colors.brand} track={colors.goodBg} height={8} />
-                  </View>
-                  <Text style={[styles.rowSub, { marginTop: 6 }]}>
-                    {money((retireYou + retireEmp) * 12)} a year going in
-                    {retireEmp > 0 ? `, ${money(retireEmp * 12)} of it free from your employer` : ''}
-                  </Text>
-                </View>
-              )}
-              <View style={styles.planRow}>
-                <View style={styles.planField}>
-                  <Text style={styles.planLabel}>Your age</Text>
-                  <TextInput
-                    value={plan.age ? String(plan.age) : ''}
-                    onChangeText={(t) => setPlan({ age: parseInt(t, 10) || undefined })}
-                    keyboardType="number-pad"
-                    placeholder="—"
-                    placeholderTextColor={colors.faint}
-                    style={styles.planInput}
-                    maxLength={2}
-                  />
-                </View>
-                <View style={styles.planField}>
-                  <Text style={styles.planLabel}>Retire at</Text>
-                  <TextInput
-                    value={String(plan.retireAge)}
-                    onChangeText={(t) => setPlan({ retireAge: parseInt(t, 10) || 0 })}
-                    keyboardType="number-pad"
-                    style={styles.planInput}
-                    maxLength={2}
-                  />
-                </View>
-                <View style={styles.planField}>
-                  <Text style={styles.planLabel}>Growth %</Text>
-                  <TextInput
-                    value={String(plan.growth)}
-                    onChangeText={(t) => setPlan({ growth: parseFloat(t) || 0 })}
-                    keyboardType="decimal-pad"
-                    style={styles.planInput}
-                    maxLength={4}
-                  />
-                </View>
-              </View>
-              {proj ? (
-                <View style={styles.proj}>
-                  <Text style={styles.projLabel}>At {plan.retireAge} you could have about</Text>
-                  <Text style={styles.projBig}>{money(Math.round(proj.total / 1000) * 1000)}</Text>
-                  <Text style={styles.projSub}>
-                    If you keep adding {money(retireYou + retireEmp)}/mo for {proj.years} years and it grows {plan.growth}% a year. That’s in future dollars, and real returns go up and
-                    down, so treat it as a rough guide.
-                  </Text>
-                </View>
-              ) : (
-                <Text style={[styles.rowSub, { marginTop: 12 }]}>Enter your age to see an estimate of what you’ll have when you retire.</Text>
-              )}
-            </Card>
-          </>
+          <Tap onPress={() => router.navigate('/retirement')} style={styles.retireLink}>
+            <Text style={{ fontSize: 24 }}>🌴</Text>
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={styles.rowTitle}>Retirement · {money(retireTotal)}</Text>
+              <Text style={styles.rowSub}>Contributions, IRS limits and your estimate</Text>
+            </View>
+            <Icon name="chevron" size={16} color={colors.brand} />
+          </Tap>
         )}
 
         {!empty && (
@@ -384,6 +309,7 @@ const styles = StyleSheet.create({
   splitVal: { color: '#fff', fontSize: 20, fontWeight: '800', marginTop: 2, letterSpacing: -0.4 },
   body: { paddingHorizontal: 20, marginTop: -18 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, gap: 6 },
+  retireLink: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ECEAFE', borderRadius: 18, padding: 16, marginTop: 14 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 12 },
   action: { flex: 1, backgroundColor: colors.card, borderRadius: 18, paddingVertical: 14, alignItems: 'center', gap: 4 },
   actionText: { fontSize: 13, fontWeight: '700', color: colors.ink },

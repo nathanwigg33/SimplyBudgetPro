@@ -16,6 +16,7 @@ export interface SyncDoc {
   transfers?: { id: string }[];
   recurring?: { id: string }[];
   debtPlan?: unknown;
+  navFavorites?: unknown;
   snapshots: { date: string }[];
   retirement: unknown;
 }
@@ -29,7 +30,7 @@ const LISTS: { k: keyof SyncDoc; key: string }[] = [
   { k: 'recurring', key: 'id' },
   { k: 'snapshots', key: 'date' },
 ];
-const SCALARS: (keyof SyncDoc)[] = ['onboarded', 'name', 'warnAt', 'retirement', 'debtPlan'];
+const SCALARS: (keyof SyncDoc)[] = ['onboarded', 'name', 'warnAt', 'retirement', 'debtPlan', 'navFavorites'];
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 

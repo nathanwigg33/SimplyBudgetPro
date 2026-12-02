@@ -5,43 +5,48 @@ type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs
 import React from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Icon, IconName } from '../../components/Icon';
+import { Icon } from '../../components/Icon';
 import { Tap } from '../../components/ui';
+import { DESTINATIONS, MAX_FAVORITES } from '../../lib/nav';
 import { useStore } from '../../lib/store';
 import { colors } from '../../lib/theme';
 
-const TABS: Record<string, { icon: IconName; label: string }> = {
-  index: { icon: 'home', label: 'Home' },
-  budget: { icon: 'budget', label: 'Budget' },
-  activity: { icon: 'activity', label: 'Activity' },
-  worth: { icon: 'worth', label: 'Worth' },
-  debt: { icon: 'debt', label: 'Debt' },
-};
-
+/** The bar: your favorite tabs around the + button, then More (every tab, and where you edit the bar). */
 function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const favorites = useStore((s) => s.navFavorites);
   const routes = state.routes as { key: string; name: string }[];
-  // Settings isn't in the bar; it opens from the gear on Home.
-  const items = routes.flatMap((r, i) => {
-    const focused = state.index === i;
-    const t = TABS[r.name];
-    if (!t) return [];
+  const current = routes[state.index]?.name;
+  const favs = favorites.filter((k) => DESTINATIONS.some((d) => d.key === k && d.tab)).slice(0, MAX_FAVORITES);
+  const item = (k: string) => {
+    const d = DESTINATIONS.find((x) => x.key === k)!;
+    const r = routes.find((x) => x.name === k);
+    const focused = current === k;
     return (
-      <Tap key={r.key} style={styles.item} onPress={() => !focused && navigateToTab(r.key)}>
-        <Icon name={t.icon} size={24} color={focused ? colors.brand : colors.faint} strokeWidth={focused ? 2.3 : 1.9} />
-        <Text style={[styles.label, focused && { color: colors.brand }]}>{t.label}</Text>
+      <Tap key={k} style={styles.item} onPress={() => !focused && r && navigateToTab(r.key)} accessibilityLabel={d.label}>
+        <Icon name={d.icon} size={24} color={focused ? colors.brand : colors.faint} strokeWidth={focused ? 2.3 : 1.9} />
+        <Text style={[styles.label, focused && { color: colors.brand }]} numberOfLines={1}>
+          {d.label}
+        </Text>
       </Tap>
     );
-  });
+  };
+  const onMore = !favs.includes(current ?? '');
+  const left = favs.slice(0, Math.ceil(favs.length / 2));
+  const right = favs.slice(Math.ceil(favs.length / 2));
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-      {items.slice(0, 2)}
+      {left.map(item)}
       <Tap onPress={() => router.push('/add')} style={styles.plusWrap} accessibilityLabel="Add transaction">
         <LinearGradient colors={[colors.heroA, colors.heroC]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.plus}>
           <Text style={styles.plusText}>+</Text>
         </LinearGradient>
       </Tap>
-      {items.slice(2)}
+      {right.map(item)}
+      <Tap style={styles.item} onPress={() => router.push('/more')} accessibilityLabel="All tabs">
+        <Icon name="more" size={24} color={onMore ? colors.brand : colors.faint} strokeWidth={onMore ? 2.3 : 1.9} />
+        <Text style={[styles.label, onMore && { color: colors.brand }]}>More</Text>
+      </Tap>
     </View>
   );
 }
@@ -56,6 +61,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="activity" />
       <Tabs.Screen name="worth" />
       <Tabs.Screen name="debt" />
+      <Tabs.Screen name="retirement" />
       <Tabs.Screen name="settings" />
     </Tabs>
   );

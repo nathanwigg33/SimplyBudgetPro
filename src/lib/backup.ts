@@ -20,6 +20,7 @@ export function makeBackup() {
     transfers: s.transfers,
     recurring: s.recurring,
     debtPlan: s.debtPlan,
+    navFavorites: s.navFavorites,
     snapshots: s.snapshots,
     retirement: s.retirement,
   });

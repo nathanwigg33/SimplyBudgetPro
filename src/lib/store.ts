@@ -5,6 +5,7 @@ import { monthKey, toISO, uid } from './format';
 import { summarize, worthLines } from './networth';
 import { starterAccounts, starterCategories } from './seed';
 import { catDebtKeys, getDebts } from './debt';
+import { DEFAULT_FAVORITES } from './nav';
 import { dueDates, splitAmount, txnId } from './recurring';
 import { Account, Category, DebtPlan, MoneyRef, Recurring, RetirementPlan, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
 
@@ -21,6 +22,8 @@ interface State {
   transfers: Transfer[];
   recurring: Recurring[];
   debtPlan: DebtPlan;
+  /** Tabs pinned to the bottom bar (up to 4), in order. */
+  navFavorites: string[];
   snapshots: WorthSnapshot[];
   retirement: RetirementPlan;
 
@@ -47,6 +50,7 @@ interface State {
   /** Logs every automatic item whose date has come. */
   runRecurring: (today: string) => number;
   setDebtPlan: (p: Partial<DebtPlan>) => void;
+  setNavFavorites: (keys: string[]) => void;
   /** APR, minimum payment and due day for a card or loan (budget account or Worth tab item). */
   /** Only the fields passed are changed (pass undefined to clear one). */
   setDebtDetails: (ref: MoneyRef, d: { apr?: number; min?: number; dueDay?: number; origAmount?: number; origDate?: string }) => void;
@@ -66,6 +70,7 @@ interface State {
     transfers?: Transfer[];
     recurring?: Recurring[];
     debtPlan?: DebtPlan;
+    navFavorites?: string[];
     snapshots?: WorthSnapshot[];
     retirement?: RetirementPlan;
   }) => void;
@@ -89,6 +94,7 @@ const blank = () => ({
   transfers: [] as Transfer[],
   recurring: [] as Recurring[],
   debtPlan: { strategy: 'avalanche', extra: 0, start: {}, celebrated: [] } as DebtPlan,
+  navFavorites: DEFAULT_FAVORITES,
   snapshots: [] as WorthSnapshot[],
   retirement: { retireAge: 65, growth: 7 } as RetirementPlan,
 });
@@ -152,6 +158,7 @@ export const useStore = create<State>()(
       skipRecurring: (id, date) =>
         set((s) => ({ recurring: s.recurring.map((x) => (x.id === id ? { ...x, lastDone: !x.lastDone || date > x.lastDone ? date : x.lastDone } : x)) })),
       setDebtPlan: (p) => set((s) => ({ debtPlan: { ...s.debtPlan, ...p } })),
+      setNavFavorites: (keys) => set({ navFavorites: keys }),
       setDebtDetails: (ref, d) =>
         set((s) => {
           const has = (k: string) => Object.prototype.hasOwnProperty.call(d, k);
@@ -221,6 +228,7 @@ export const useStore = create<State>()(
           transfers: d.transfers ?? [],
           recurring: d.recurring ?? [],
           debtPlan: d.debtPlan ?? s.debtPlan,
+          navFavorites: d.navFavorites ?? s.navFavorites,
           snapshots: d.snapshots ?? [],
           retirement: d.retirement ?? s.retirement,
           month: monthKey(new Date()),

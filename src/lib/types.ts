@@ -102,6 +102,7 @@ export interface RetirementPlan {
   age?: number;
   retireAge: number;
   growth: number; // % per year
+  hsaFamily?: boolean; // HSA limit: family coverage instead of self-only
 }
 
 /** Where money in a transfer comes from or goes to: a budget account or a Worth tab item. */
