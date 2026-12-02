@@ -154,7 +154,7 @@ export default function AssetEditor() {
               </View>
             ) : (
               <Tap onPress={() => router.push({ pathname: '/contrib', params: { key: `item:${existing.id}` } })} style={styles.payBtn}>
-                <Text style={styles.payText}>🔁  Set up automatic contributions</Text>
+                <Text style={styles.payText}>🔁  {existing.monthlyYou ? 'Start adding these every payday' : 'Set up automatic contributions'}</Text>
               </Tap>
             )}
           </>
@@ -162,6 +162,9 @@ export default function AssetEditor() {
         {group === 'retirement' && !contrib && (
           <>
             <Text style={styles.label}>You put in each month (optional)</Text>
+            <Text style={[styles.help, { marginTop: -4, marginBottom: 8 }]}>
+              Only used for your retirement estimate. It doesn’t add to the balance. To add it every payday, use automatic contributions.
+            </Text>
             <TextInput value={you} onChangeText={setYou} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.faint} style={styles.input} />
             {(rk === '401k' || rk === 'roth401k' || rk === '403b' || rk === 'hsa') && (
               <>

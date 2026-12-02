@@ -6,7 +6,7 @@ import { Button, Chip, confirmAction, Tap, tap } from '../components/ui';
 import { fromISO, money, toISO, uid } from '../lib/format';
 import { itemValue, retirementKinds } from '../lib/networth';
 import { freqLabels, occurrences } from '../lib/recurring';
-import { useStore } from '../lib/store';
+import { matchThisYear, useStore } from '../lib/store';
 import { colors } from '../lib/theme';
 import { Freq } from '../lib/types';
 
@@ -36,6 +36,7 @@ export default function Contributions() {
 
   const [you, setYou] = useState(existing ? String(existing.amount) : item?.monthlyYou ? String(item.monthlyYou) : '');
   const [match, setMatch] = useState(existing?.match ? String(existing.match) : item?.monthlyEmployer ? String(item.monthlyEmployer) : '');
+  const [cap, setCap] = useState(existing?.matchCapYear ? String(existing.matchCapYear) : '');
   const [freq, setFreq] = useState<Freq>(existing?.freq ?? 'monthly');
   const [day, setDay] = useState(existing?.day ?? 1);
   const [day2, setDay2] = useState(existing?.day2 ?? 15);
@@ -51,8 +52,25 @@ export default function Contributions() {
   const start = freq === 'weekly' || freq === 'biweekly' ? anchor : existing && (existing.freq === 'monthly' || existing.freq === 'twiceMonthly') ? existing.start : today;
   const draft = { id: 'x', desc: '', categoryId: '', direction: 'out' as const, amount: y ?? 0, freq, day, day2, start, auto, to: { type: 'item' as const, id: item.id }, lastDone: existing?.lastDone };
   const next = occurrences(draft, existing?.lastDone ?? addDays(today, -1), addDays(today, 400), 3);
+  const c = num(cap);
   const monthly = (y ?? 0) * PER_MONTH[freq];
-  const monthlyMatch = m * PER_MONTH[freq];
+  // Yearly max: how much match is left this year, and roughly which payday uses it up.
+  const year = today.slice(0, 4);
+  const matchSoFar = existing ? matchThisYear(s.txns, existing, year) : 0;
+  const restOfYear = occurrences(draft, existing?.lastDone ?? addDays(today, -1), `${year}-12-31`);
+  let capDate: string | undefined;
+  if (c && m) {
+    let acc = matchSoFar;
+    for (const d of restOfYear) {
+      acc += m;
+      if (acc >= c) {
+        capDate = d;
+        break;
+      }
+    }
+  }
+  // Over a full year the match can't be more than the max.
+  const monthlyMatch = c ? Math.min(m * PER_MONTH[freq], c / 12) : m * PER_MONTH[freq];
 
   function onSave() {
     if (!ok) return;
@@ -76,6 +94,7 @@ export default function Contributions() {
       to: { type: 'item', id: item!.id },
       contribTo: `item:${item!.id}`,
       match: m > 0 ? Math.round(m * 100) / 100 : undefined,
+      matchCapYear: m > 0 && c && c > 0 ? Math.round(c * 100) / 100 : undefined,
       incomeCategoryId: incomeCat,
       lastDone: existing?.lastDone,
     });
@@ -107,6 +126,17 @@ export default function Contributions() {
         <Text style={styles.label}>Employer match (optional)</Text>
         <TextInput value={match} onChangeText={setMatch} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.faint} style={styles.input} />
         <Text style={styles.help}>Your pay stub shows both, usually as “401(k)” and “Employer match” or “ER contribution”.</Text>
+        {m > 0 && (
+          <>
+            <Text style={styles.label}>Employer yearly max (optional)</Text>
+            <TextInput value={cap} onChangeText={setCap} keyboardType="decimal-pad" placeholder="e.g. $3,000" placeholderTextColor={colors.faint} style={styles.input} />
+            <Text style={styles.help}>
+              {c
+                ? `The match stops once ${money(c)} is added in a year and starts again January 1.${existing ? ` So far this year: ${money(matchSoFar)}.` : ''}`
+                : 'If your employer only matches up to a yearly amount, enter it here.'}
+            </Text>
+          </>
+        )}
 
         <Text style={styles.label}>How often</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -179,6 +209,15 @@ export default function Contributions() {
               {money(y!, { cents: true })} from you{m > 0 ? ` + ${money(m, { cents: true })} employer match` : ''} · about {money(monthly + monthlyMatch)}/month
             </Text>
             <Text style={styles.sumLine}>Next: {next.map((d) => (d === today ? 'Today' : pretty(d))).join(', ')}</Text>
+            {c && m > 0 ? (
+              <Text style={styles.sumLine}>
+                {matchSoFar >= c
+                  ? `Match max reached for ${year}. It starts again in January.`
+                  : capDate
+                    ? `Match reaches the ${money(c)} max around ${pretty(capDate)}, then pauses until January.`
+                    : `About ${money(Math.min(c, matchSoFar + m * restOfYear.length))} of the ${money(c)} match this year.`}
+              </Text>
+            ) : null}
             <Text style={styles.sumNote}>
               It comes out before your take-home pay, so no bank account changes. In your budget it shows as {money(y!, { cents: true })} of pay and{' '}
               {money(y!, { cents: true })} saved, so your left-to-spend stays the same. The match only adds to your {kind}.

@@ -159,6 +159,8 @@ export interface Recurring {
   contribTo?: string;
   /** Employer match added each time (not your money, so not in your budget). */
   match?: number;
+  /** Most the employer adds in a calendar year; the match stops once reached and starts again Jan 1. */
+  matchCapYear?: number;
   /** Income category the contribution counts under (it was part of your pay). */
   incomeCategoryId?: string;
 }

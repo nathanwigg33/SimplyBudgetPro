@@ -323,8 +323,9 @@ function applyOccurrence(s: Ledger, r: Recurring, date: string, amount?: number)
     // Came out of your paycheck: count it as pay you earned and as money saved, so left-to-spend is unchanged.
     const amt = Math.round((amount ?? r.amount) * 100) / 100;
     const base = { date, accountId: '', amount: amt, recurringId: r.id, createdAt: Date.now() };
+    const match = matchFor(s.txns, r, date);
     const pay: Txn = { ...base, id: `rec-${r.id}-${date}-pay`, desc: `${r.desc} (from paycheck)`, categoryId: r.incomeCategoryId ?? '', direction: 'in' };
-    const save: Txn = { ...base, id: `rec-${r.id}-${date}-save`, desc: r.desc, categoryId: r.categoryId, direction: 'out', toItem: r.contribTo.replace(/^item:/, ''), match: r.match };
+    const save: Txn = { ...base, id: `rec-${r.id}-${date}-save`, desc: r.desc, categoryId: r.categoryId, direction: 'out', toItem: r.contribTo.replace(/^item:/, ''), match: match || undefined };
     const ids = new Set([pay.id, save.id]);
     return { txns: [...s.txns.filter((t) => !ids.has(t.id)), ...(r.incomeCategoryId ? [pay] : []), save], transfers: s.transfers };
   }
@@ -333,4 +334,19 @@ function applyOccurrence(s: Ledger, r: Recurring, date: string, amount?: number)
   let txns = s.txns.filter((t) => !ids.has(t.id));
   for (const t of made) txns = [...txns, linkDebt({ ...s, txns }, t)];
   return { txns, transfers: s.transfers };
+}
+
+/** Employer match already added this calendar year by a contribution (not counting `date` itself). */
+export function matchThisYear(txns: Txn[], r: Recurring, year: string, exceptDate?: string) {
+  return txns
+    .filter((t) => t.recurringId === r.id && t.match && t.date.startsWith(year) && t.date !== exceptDate)
+    .reduce((a, t) => a + (t.match ?? 0), 0);
+}
+
+/** This payday's match: the usual amount, cut down (or to $0) once the yearly max is reached. */
+function matchFor(txns: Txn[], r: Recurring, date: string) {
+  const m = r.match ?? 0;
+  if (!m || !r.matchCapYear) return m;
+  const left = Math.max(0, r.matchCapYear - matchThisYear(txns, r, date.slice(0, 4), date));
+  return Math.round(Math.min(m, left) * 100) / 100;
 }
