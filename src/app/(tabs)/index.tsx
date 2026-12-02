@@ -32,6 +32,8 @@ export default function Home() {
   const s = useSummary();
 
   const over = s.leftInBudget < 0;
+  // The month's plan: budgeted income minus everything budgeted to go out.
+  const plannedLeft = s.incomeBudget - s.outBudget;
   const heroLabel = over ? 'Over budget by' : 'Left to spend';
   const watch = s.lines
     .filter((l) => l.cat.type !== 'income' && (l.status === 'over' || l.status === 'near'))
@@ -103,20 +105,44 @@ export default function Home() {
         <View style={styles.trio}>
           <Card style={styles.mini}>
             <Text style={styles.miniLabel}>💰 Income</Text>
-            <Text style={styles.miniVal}>{money(s.income)}</Text>
-            <Text style={styles.miniSub}>of {money(s.incomeBudget)}</Text>
+            <Text style={styles.miniVal} adjustsFontSizeToFit numberOfLines={1}>
+              {money(s.income)}
+            </Text>
+            <Text style={styles.miniSub}>so far</Text>
+            <View style={styles.planLine} />
+            <Text style={styles.planVal} adjustsFontSizeToFit numberOfLines={1}>
+              {money(s.incomeBudget)}
+            </Text>
+            <Text style={styles.miniSub}>planned</Text>
           </Card>
           <Card style={styles.mini}>
             <Text style={styles.miniLabel}>🧾 Spent</Text>
-            <Text style={styles.miniVal}>{money(s.spent)}</Text>
-            <Text style={styles.miniSub}>{s.income > 0 ? `${Math.round((s.spent / s.income) * 100)}% of income` : '—'}</Text>
+            <Text style={styles.miniVal} adjustsFontSizeToFit numberOfLines={1}>
+              {money(s.spent)}
+            </Text>
+            <Text style={styles.miniSub}>so far</Text>
+            <View style={styles.planLine} />
+            <Text style={styles.planVal} adjustsFontSizeToFit numberOfLines={1}>
+              {money(s.outBudget)}
+            </Text>
+            <Text style={styles.miniSub}>planned</Text>
           </Card>
-          <Card style={styles.mini}>
+          <Card style={[styles.mini, { backgroundColor: plannedLeft < 0 ? colors.badBg : colors.goodBg }]}>
             <Text style={styles.miniLabel}>🏆 Left over</Text>
-            <Text style={[styles.miniVal, { color: s.leftOver < 0 ? colors.bad : colors.good }]}>{money(s.leftOver)}</Text>
-            <Text style={styles.miniSub}>income − out</Text>
+            <Text style={[styles.miniVal, { color: s.leftOver < 0 ? colors.bad : colors.good }]} adjustsFontSizeToFit numberOfLines={1}>
+              {money(s.leftOver)}
+            </Text>
+            <Text style={styles.miniSub}>so far</Text>
+            <View style={styles.planLine} />
+            <Text style={[styles.planVal, { color: plannedLeft < 0 ? colors.bad : colors.good }]} adjustsFontSizeToFit numberOfLines={1}>
+              {money(plannedLeft)}
+            </Text>
+            <Text style={styles.miniSub}>planned</Text>
           </Card>
         </View>
+        {plannedLeft < 0 && (
+          <Text style={styles.planWarn}>Your plan spends {money(-plannedLeft)} more than you plan to earn. Adjust budgets on the Budget tab.</Text>
+        )}
 
         <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingHorizontal: 4 }}>
           <Pill label={mood.text} color={mood.color} bg={mood.bg} />
@@ -271,6 +297,9 @@ const styles = StyleSheet.create({
   miniLabel: { fontSize: 12, color: colors.sub, fontWeight: '600' },
   miniVal: { fontSize: 19, fontWeight: '800', color: colors.ink, marginTop: 6, letterSpacing: -0.4 },
   miniSub: { fontSize: 11, color: colors.faint, marginTop: 2, fontWeight: '500' },
+  planLine: { height: 1, backgroundColor: colors.line, marginVertical: 8 },
+  planVal: { fontSize: 15, fontWeight: '800', color: colors.sub, letterSpacing: -0.3 },
+  planWarn: { fontSize: 13, color: colors.bad, fontWeight: '600', marginTop: 10, marginHorizontal: 4, lineHeight: 18 },
   avg: { fontSize: 13, color: colors.sub, fontWeight: '500' },
   watchRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10 },
   divider: { borderTopWidth: 1, borderTopColor: colors.line },

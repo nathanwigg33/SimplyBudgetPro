@@ -76,9 +76,6 @@ export default function Settings() {
     return m;
   }, [txns, cats, month]);
 
-  const monthlyBudget = cats.filter((c) => c.type !== 'income').reduce((a, c) => a + c.budget, 0);
-  const monthlyIncome = cats.filter((c) => c.type === 'income').reduce((a, c) => a + c.budget, 0);
-  const monthlyLeft = monthlyIncome - monthlyBudget;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 50 }} keyboardShouldPersistTaps="handled">
@@ -97,28 +94,6 @@ export default function Settings() {
           <TextInput value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={colors.faint} style={styles.nameInput} />
         </View>
       </Card>
-
-      <Text style={styles.planTitle}>Monthly plan</Text>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Card style={styles.planCard}>
-          <Text style={styles.small}>💰 Income</Text>
-          <Text style={styles.stat} adjustsFontSizeToFit numberOfLines={1}>
-            {money(monthlyIncome)}
-          </Text>
-        </Card>
-        <Card style={styles.planCard}>
-          <Text style={styles.small}>🧾 Spending</Text>
-          <Text style={styles.stat} adjustsFontSizeToFit numberOfLines={1}>
-            {money(monthlyBudget)}
-          </Text>
-        </Card>
-        <Card style={[styles.planCard, { backgroundColor: monthlyLeft < 0 ? colors.badBg : colors.goodBg }]}>
-          <Text style={styles.small}>🏆 Left over</Text>
-          <Text style={[styles.stat, { color: monthlyLeft < 0 ? colors.bad : colors.good }]} adjustsFontSizeToFit numberOfLines={1}>
-            {money(monthlyLeft)}
-          </Text>
-        </Card>
-      </View>
 
       <SectionTitle
         right={
