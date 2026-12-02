@@ -11,7 +11,7 @@ export function TxnRow({ t, cat, acct, showDate }: { t: Txn; cat?: Category; acc
   const meta = cat ? typeMeta[cat.type] : typeMeta.variable;
   const isIn = t.direction === 'in';
   const isRefund = isIn && cat?.type !== 'income';
-  const itemName = useStore((s) => (t.itemId ? s.worthItems.find((i) => i.id === t.itemId)?.name : undefined));
+  const itemName = useStore((s) => (t.itemId || t.toItem ? s.worthItems.find((i) => i.id === (t.itemId ?? t.toItem))?.name : undefined));
   return (
     <Tap onPress={() => router.push({ pathname: '/add', params: { id: t.id } })} style={styles.row}>
       <EmojiBadge emoji={cat?.emoji ?? '❔'} tint={meta.tint} size={42} />

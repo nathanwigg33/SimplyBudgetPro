@@ -18,7 +18,8 @@ function perMonth(r: Recurring) {
 export default function RecurringList() {
   const list = useStore((s) => s.recurring);
   const ins = list.filter((r) => r.direction === 'in');
-  const outs = list.filter((r) => r.direction === 'out');
+  const outs = list.filter((r) => r.direction === 'out' && !r.contribTo);
+  const saves = list.filter((r) => r.contribTo);
   const active = (rs: Recurring[]) => rs.filter((r) => !r.paused).reduce((a, r) => a + perMonth(r), 0);
 
   return (
@@ -73,6 +74,17 @@ export default function RecurringList() {
         <Tap onPress={() => router.push({ pathname: '/recurring-edit', params: { dir: 'out' } })} style={styles.add}>
           <Text style={styles.addText}>＋ Add a bill</Text>
         </Tap>
+
+        {saves.length > 0 && (
+          <>
+            <Text style={styles.label}>Retirement savings</Text>
+            <View style={styles.card}>
+              {saves.map((r, i) => (
+                <RecurringRow key={r.id} r={r} first={i === 0} />
+              ))}
+            </View>
+          </>
+        )}
 
         <Text style={styles.foot}>
           ⚡ Auto items log themselves on their date. ✋ Confirm items wait for you to check the amount. Either way they show up on Home and in Activity with 🔁.

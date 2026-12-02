@@ -319,6 +319,15 @@ function applyOccurrence(s: Ledger, r: Recurring, date: string, amount?: number)
     const t: Transfer = { id, kind: d.kind === 'Credit card' ? 'card' : 'loan', date, createdAt: Date.now(), amount: amt, from: r.to, to: d.ref, note: r.desc };
     return { txns: s.txns, transfers: [...s.transfers.filter((x) => x.id !== id), t] };
   }
+  if (r.contribTo) {
+    // Came out of your paycheck: count it as pay you earned and as money saved, so left-to-spend is unchanged.
+    const amt = Math.round((amount ?? r.amount) * 100) / 100;
+    const base = { date, accountId: '', amount: amt, recurringId: r.id, createdAt: Date.now() };
+    const pay: Txn = { ...base, id: `rec-${r.id}-${date}-pay`, desc: `${r.desc} (from paycheck)`, categoryId: r.incomeCategoryId ?? '', direction: 'in' };
+    const save: Txn = { ...base, id: `rec-${r.id}-${date}-save`, desc: r.desc, categoryId: r.categoryId, direction: 'out', toItem: r.contribTo.replace(/^item:/, ''), match: r.match };
+    const ids = new Set([pay.id, save.id]);
+    return { txns: [...s.txns.filter((t) => !ids.has(t.id)), ...(r.incomeCategoryId ? [pay] : []), save], transfers: s.transfers };
+  }
   const made = recurringTxns(r, date, amount ?? r.amount);
   const ids = new Set(made.map((t) => t.id));
   let txns = s.txns.filter((t) => !ids.has(t.id));

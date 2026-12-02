@@ -41,6 +41,9 @@ export interface Txn {
   /** The debt this payment went toward (from its category's link), and how much of it lowered the balance after interest. */
   paysDebt?: string;
   debtPrincipal?: number;
+  /** A retirement contribution: adds this amount (plus `match` from the employer) to this Worth tab item. */
+  toItem?: string;
+  match?: number;
 }
 
 /** Budget accounts can carry a balance so they count toward net worth. */
@@ -152,6 +155,12 @@ export interface Recurring {
   asTransfer?: boolean;
   /** For card payments: the minimum, a fixed amount, or whatever the card owes on the day. */
   payMode?: 'min' | 'fixed' | 'full';
+  /** Retirement contribution taken out of your paycheck into this Worth tab item ("item:id"). */
+  contribTo?: string;
+  /** Employer match added each time (not your money, so not in your budget). */
+  match?: number;
+  /** Income category the contribution counts under (it was part of your pay). */
+  incomeCategoryId?: string;
 }
 
 /** Settings and history for the Debt tab. */

@@ -73,6 +73,11 @@ export function itemValue(i: WorthItem, transfers: Transfer[], txns: Txn[] = [])
     if (t.paysDebt !== `item:${i.id}` || (t.createdAt ?? 0) <= (i.updatedAt ?? 0)) continue;
     v -= t.debtPrincipal ?? 0;
   }
+  // Retirement contributions from your paycheck, plus your employer's match.
+  for (const t of txns) {
+    if (t.toItem !== i.id || (t.createdAt ?? 0) <= (i.updatedAt ?? 0)) continue;
+    v += t.amount + (t.match ?? 0);
+  }
   // Paychecks split into this item (logged after its value was last typed in).
   for (const t of txns) {
     if (t.itemId !== i.id || (t.createdAt ?? 0) <= (i.updatedAt ?? 0)) continue;

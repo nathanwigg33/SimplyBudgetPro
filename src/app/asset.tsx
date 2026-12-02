@@ -3,8 +3,10 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { Button, Chip, confirmAction, Tap } from '../components/ui';
+import { RecurringRow } from '../components/RecurringBits';
 import { TransferList } from '../components/TransferList';
 import { assetGroups, debtGroups, groupMeta, isDebt, itemValue, retirementKinds } from '../lib/networth';
+import { uid } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
 import { RetirementKind, WorthGroup } from '../lib/types';
@@ -53,6 +55,7 @@ export default function AssetEditor() {
   const [rate, setRate] = useState(existing?.rate !== undefined ? String(existing.rate) : '');
   const [payment, setPayment] = useState(existing?.payment ? String(existing.payment) : '');
   const [inWorth, setInWorth] = useState(!existing?.hideFromNetWorth);
+  const contrib = useStore((s) => (existing ? s.recurring.find((r) => r.contribTo === `item:${existing.id}`) : undefined));
 
   const groups = owe ? debtGroups : assetGroups;
   const v = num(value);
@@ -69,8 +72,9 @@ export default function AssetEditor() {
     const retire = group === 'retirement';
     const debt = isDebt(group);
     const changed = !existing || (typedValue !== null && Math.abs(v! - live!) >= 0.005);
+    const id = existing?.id ?? uid();
     save({
-      id: existing?.id,
+      id,
       name: name.trim(),
       group,
       // Unchanged: keep the stored value and its date so past payments keep counting.
@@ -83,7 +87,9 @@ export default function AssetEditor() {
       payment: debt ? num(payment) : undefined,
       hideFromNetWorth: !inWorth,
     });
-    router.back();
+    // A new 401(k)/IRA goes straight to setting up its paycheck contributions.
+    if (!existing && retire) router.replace({ pathname: '/contrib', params: { key: `item:${id}` } });
+    else router.back();
   }
 
   return (
@@ -139,7 +145,21 @@ export default function AssetEditor() {
           </Text>
         )}
 
-        {group === 'retirement' && (
+        {group === 'retirement' && existing && (
+          <>
+            <Text style={styles.label}>Contributions</Text>
+            {contrib ? (
+              <View style={styles.contribCard}>
+                <RecurringRow r={contrib} first />
+              </View>
+            ) : (
+              <Tap onPress={() => router.push({ pathname: '/contrib', params: { key: `item:${existing.id}` } })} style={styles.payBtn}>
+                <Text style={styles.payText}>🔁  Set up automatic contributions</Text>
+              </Tap>
+            )}
+          </>
+        )}
+        {group === 'retirement' && !contrib && (
           <>
             <Text style={styles.label}>You put in each month (optional)</Text>
             <TextInput value={you} onChangeText={setYou} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.faint} style={styles.input} />
@@ -232,6 +252,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '700', color: colors.sub, marginTop: 18, marginBottom: 8, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.6 },
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginTop: 22 },
   switchText: { fontSize: 16, fontWeight: '600', color: colors.ink },
+  contribCard: { backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 14 },
   payBtn: { backgroundColor: '#ECEAFE', borderRadius: 16, height: 52, alignItems: 'center', justifyContent: 'center', marginTop: 22 },
   payText: { fontSize: 16, fontWeight: '700', color: colors.brand },
   help: { fontSize: 13, color: colors.sub, marginTop: 4, marginHorizontal: 4, lineHeight: 18 },

@@ -7,6 +7,7 @@ import { Card, confirmAction, SectionTitle, Tap } from '../../components/ui';
 import { copyBackup, parseBackup, pickBackupFile, readClipboard, saveBackupFile } from '../../lib/backup';
 import { APP_NAME } from '../../lib/brand';
 import { money } from '../../lib/format';
+import { itemValue, retirementKinds } from '../../lib/networth';
 import { useStore } from '../../lib/store';
 import { signOut, useAuth, useSync } from '../../lib/sync';
 import { accountKinds, colors } from '../../lib/theme';
@@ -26,6 +27,11 @@ export default function Settings() {
   const [note, setNote] = useState('');
   const email = useAuth((s) => s.email);
   const recurringCount = useStore((s) => s.recurring.length);
+  const recurring = useStore((s) => s.recurring);
+  const worthItems = useStore((s) => s.worthItems);
+  const retirement = worthItems.filter((i) => i.group === 'retirement');
+  const transfers = useStore((s) => s.transfers);
+  const allTxns = useStore((s) => s.txns);
   const sync = useSync();
   const syncText =
     sync.status === 'syncing'
@@ -142,6 +148,46 @@ export default function Settings() {
             </Tap>
           );
         })}
+      </Card>
+
+      <SectionTitle
+        right={
+          <Tap onPress={() => router.push({ pathname: '/asset', params: { group: 'retirement' } })}>
+            <Text style={styles.link}>＋ Add</Text>
+          </Tap>
+        }
+      >
+        Retirement accounts
+      </SectionTitle>
+      <Card style={{ paddingVertical: 4 }}>
+        {retirement.length ? (
+          retirement.map((r, i) => {
+            const contrib = recurring.find((x) => x.contribTo === `item:${r.id}` && !x.paused);
+            return (
+              <Tap key={r.id} onPress={() => router.push({ pathname: '/asset', params: { id: r.id } })} style={[styles.row, i > 0 && styles.divider]}>
+                <Text style={{ fontSize: 22, width: 34 }}>🌴</Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>{r.name}</Text>
+                  <Text style={styles.rowSub}>
+                    {retirementKinds.find((k) => k.k === r.retirementKind)?.label ?? 'Retirement'}
+                    {contrib ? ` · 🔁 ${money(contrib.amount)}${contrib.match ? ` + ${money(contrib.match)} match` : ''} each payday` : ''}
+                  </Text>
+                </View>
+                <Text style={styles.rowAmt}>{money(itemValue(r, transfers, allTxns))}</Text>
+                <Icon name="chevron" size={16} color={colors.faint} />
+              </Tap>
+            );
+          })
+        ) : (
+          <Tap onPress={() => router.push({ pathname: '/asset', params: { group: 'retirement' } })} style={styles.row}>
+            <Text style={{ fontSize: 22, width: 34 }}>🌴</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowTitle}>Add a 401(k) or IRA</Text>
+              <Text style={styles.rowSub}>Counts toward net worth; contributions can add themselves every payday</Text>
+            </View>
+            <Icon name="chevron" size={16} color={colors.faint} />
+          </Tap>
+        )}
       </Card>
 
       <SectionTitle>Recurring</SectionTitle>

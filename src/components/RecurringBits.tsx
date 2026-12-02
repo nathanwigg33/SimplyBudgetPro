@@ -30,10 +30,14 @@ export function RecurringRow({ r, first }: { r: Recurring; first?: boolean }) {
   return (
     <Tap
       onPress={() =>
-        r.payDebt ? router.push({ pathname: '/debt-autopay', params: { key: r.payDebt } }) : router.push({ pathname: '/recurring-edit', params: { id: r.id } })
+        r.contribTo
+          ? router.push({ pathname: '/contrib', params: { key: r.contribTo } })
+          : r.payDebt
+            ? router.push({ pathname: '/debt-autopay', params: { key: r.payDebt } })
+            : router.push({ pathname: '/recurring-edit', params: { id: r.id } })
       }
       style={[styles.row, !first && styles.divider, r.paused && { opacity: 0.5 }]}>
-      <EmojiBadge emoji={cat?.emoji ?? '🔁'} tint={cat ? typeMeta[cat.type].tint : colors.track} size={40} />
+      <EmojiBadge emoji={r.contribTo ? '🌴' : (cat?.emoji ?? '🔁')} tint={cat ? typeMeta[cat.type].tint : colors.track} size={40} />
       <View style={{ flex: 1, marginLeft: 12 }}>
         <Text style={styles.title} numberOfLines={1}>
           {r.desc}
@@ -43,8 +47,14 @@ export function RecurringRow({ r, first }: { r: Recurring; first?: boolean }) {
         </Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <Text style={[styles.amt, isIn && { color: colors.good }]}>
-          {r.payMode === 'min' ? 'Minimum' : r.payMode === 'full' ? 'Full balance' : `${isIn ? '+' : '-'}${money(r.amount, { cents: true })}`}
+        <Text style={[styles.amt, (isIn || r.contribTo) && { color: colors.good }]}>
+          {r.contribTo
+            ? `+${money(r.amount + (r.match ?? 0), { cents: true })}`
+            : r.payMode === 'min'
+              ? 'Minimum'
+              : r.payMode === 'full'
+                ? 'Full balance'
+                : `${isIn ? '+' : '-'}${money(r.amount, { cents: true })}`}
         </Text>
         <Text style={styles.badge}>{r.auto ? '⚡ Auto' : '✋ Confirm'}</Text>
       </View>
