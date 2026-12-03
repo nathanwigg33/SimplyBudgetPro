@@ -128,7 +128,11 @@ export const useStore = create<State>()(
         })),
       deleteCategory: (id) => set((s) => ({ categories: s.categories.filter((c) => c.id !== id) })),
       saveAccount: (a) => set((s) => ({ accounts: upsert(s.accounts, a) })),
-      deleteAccount: (id) => set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) })),
+      deleteAccount: (id) =>
+        set((s) => {
+          const accounts = s.accounts.filter((a) => a.id !== id);
+          return { accounts, recurring: pruneOrphans(s.recurring, accounts, s.worthItems) };
+        }),
       saveWorthItem: ({ reanchor = true, ...i }) =>
         set((s) => {
           const old = i.id ? s.worthItems.find((x) => x.id === i.id) : undefined;
@@ -197,7 +201,10 @@ export const useStore = create<State>()(
         const s = get();
         let cur: Ledger = s;
         let count = 0;
-        const recurring = s.recurring.map((r) => {
+        // Clean up anything left behind by a 401(k), loan or card that was deleted.
+        const live = pruneOrphans(s.recurring, s.accounts, s.worthItems);
+        if (live !== s.recurring) set({ recurring: live });
+        const recurring = live.map((r) => {
           if (!r.auto) return r;
           const dates = dueDates(r, today);
           if (!dates.length) return r;
@@ -213,7 +220,11 @@ export const useStore = create<State>()(
         set({ txns: cur.txns, transfers: cur.transfers, recurring });
         return count;
       },
-      deleteWorthItem: (id) => set((s) => ({ worthItems: s.worthItems.filter((i) => i.id !== id) })),
+      deleteWorthItem: (id) =>
+        set((s) => {
+          const worthItems = s.worthItems.filter((i) => i.id !== id);
+          return { worthItems, recurring: pruneOrphans(s.recurring, s.accounts, worthItems) };
+        }),
       setRetirement: (p) => set((s) => ({ retirement: { ...s.retirement, ...p } })),
       clearSamples: () => set((s) => ({ txns: s.txns.filter((t) => !t.sample) })),
       restore: (d) =>
@@ -310,6 +321,17 @@ function linkDebt(s: Pick<State, 'categories' | 'accounts' | 'worthItems' | 'txn
 type Ledger = Pick<State, 'categories' | 'accounts' | 'worthItems' | 'txns' | 'transfers'>;
 
 /** The amount an automatic debt payment will be on a given day (minimum or full balance change as the debt shrinks). */
+/** Drop automatic contributions and debt payments whose 401(k), loan or card no longer exists. */
+export function pruneOrphans(recurring: Recurring[], accounts: Account[], items: WorthItem[]) {
+  const exists = (ref?: string) => {
+    if (!ref) return true;
+    const [type, id] = [ref.slice(0, ref.indexOf(':')), ref.slice(ref.indexOf(':') + 1)];
+    return type === 'account' ? accounts.some((a) => a.id === id) : items.some((i) => i.id === id);
+  };
+  const kept = recurring.filter((r) => exists(r.contribTo) && exists(r.payDebt));
+  return kept.length === recurring.length ? recurring : kept;
+}
+
 export function autopayAmount(s: Ledger, r: Recurring) {
   if (!r.payDebt || !r.asTransfer || r.payMode === 'fixed' || !r.payMode) return r.amount;
   const d = getDebts(s.accounts, s.worthItems, s.txns, s.transfers).find((x) => x.key === r.payDebt);

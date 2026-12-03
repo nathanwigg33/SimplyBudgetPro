@@ -43,7 +43,29 @@ export default function Contributions() {
   const [anchor, setAnchor] = useState(existing && (existing.freq === 'weekly' || existing.freq === 'biweekly') ? existing.start : today);
   const [incomeCat, setIncomeCat] = useState(existing?.incomeCategoryId ?? incomeCats[0]?.id);
   const [auto, setAuto] = useState(existing?.auto ?? true);
-  if (!item) return null;
+  if (!item)
+    return (
+      <View style={{ flex: 1, backgroundColor: colors.bg, padding: 24, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 20, fontWeight: '800', color: colors.ink, textAlign: 'center' }}>This account was deleted</Text>
+        <Text style={{ fontSize: 15, color: colors.sub, textAlign: 'center', marginTop: 8, lineHeight: 21 }}>
+          The retirement account these contributions went into isn’t on your Net Worth tab anymore.
+        </Text>
+        {existing && (
+          <Button
+            label="Remove these contributions"
+            kind="danger"
+            onPress={() => {
+              s.deleteRecurring(existing.id);
+              router.back();
+            }}
+            style={{ marginTop: 24 }}
+          />
+        )}
+        <Tap onPress={() => router.back()} style={{ marginTop: 14, alignItems: 'center', padding: 10 }}>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: colors.brand }}>Go back</Text>
+        </Tap>
+      </View>
+    );
 
   const y = num(you);
   const m = num(match) ?? 0;
