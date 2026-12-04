@@ -1,7 +1,7 @@
 import React from 'react';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 
-export type IconName = 'home' | 'budget' | 'activity' | 'user' | 'search' | 'close' | 'check' | 'chevron' | 'back' | 'worth' | 'debt' | 'gear' | 'retire' | 'more';
+export type IconName = 'home' | 'budget' | 'activity' | 'user' | 'search' | 'close' | 'check' | 'chevron' | 'back' | 'worth' | 'debt' | 'gear' | 'retire' | 'more' | 'review';
 
 export function Icon({ name, size = 24, color = '#000', strokeWidth = 2 }: { name: IconName; size?: number; color?: string; strokeWidth?: number }) {
   const p = { stroke: color, strokeWidth, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -65,6 +65,12 @@ export function Icon({ name, size = 24, color = '#000', strokeWidth = 2 }: { nam
           <Path d="M12 20.5V11" {...p} />
           <Path d="M12 11c-1.5-3.5-5-4.5-8-3.5 2 .5 4 1.8 5 3.5M12 11c1.5-3.5 5-4.5 8-3.5-2 .5-4 1.8-5 3.5M12 11c-.5-3-2.5-5.5-5.5-6.5M12 11c.5-3 2.5-5.5 5.5-6.5" {...p} />
           <Path d="M7 20.5h10" {...p} />
+        </>
+      )}
+      {name === 'review' && (
+        <>
+          <Path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v12a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19V7A1.5 1.5 0 0 1 5 5.5ZM3.5 10h17M8 3.5v4M16 3.5v4" {...p} />
+          <Path d="m8.5 15 2.2 2 4.8-4.5" {...p} />
         </>
       )}
       {name === 'more' && (

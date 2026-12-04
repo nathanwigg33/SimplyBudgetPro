@@ -8,6 +8,7 @@ export const DESTINATIONS: { key: string; label: string; icon: IconName; emoji: 
   { key: 'worth', label: 'Worth', icon: 'worth', emoji: '📈', path: '/worth', tab: true, blurb: 'Net worth and accounts' },
   { key: 'debt', label: 'Debt', icon: 'debt', emoji: '🧾', path: '/debt', tab: true, blurb: 'Payoff plan and progress' },
   { key: 'retirement', label: 'Retire', icon: 'retire', emoji: '🌴', path: '/retirement', tab: true, blurb: '401(k), IRA, HSA and limits' },
+  { key: 'review', label: 'Review', icon: 'review', emoji: '🗓️', path: '/review', tab: true, blurb: 'Your month in review' },
   { key: 'settings', label: 'Settings', icon: 'gear', emoji: '⚙️', path: '/settings', tab: true, blurb: 'Accounts, backup, sign out' },
   { key: 'recurring', label: 'Bills & paychecks', icon: 'activity', emoji: '🔁', path: '/recurring', tab: false, blurb: 'Recurring bills, paychecks, contributions' },
 ];
