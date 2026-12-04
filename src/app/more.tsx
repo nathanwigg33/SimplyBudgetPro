@@ -57,7 +57,7 @@ export default function More() {
               <Tap key={d.key} onPress={() => (editing && d.tab ? toggle(d.key) : go(d.path))} style={[styles.row, i > 0 && styles.divider]}>
                 <Text style={{ fontSize: 22, width: 36 }}>{d.emoji}</Text>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.name}>{d.key === 'retirement' ? 'Retirement' : d.label}</Text>
+                  <Text style={styles.name}>{d.title ?? d.label}</Text>
                   <Text style={styles.blurb}>{d.blurb}</Text>
                 </View>
                 {d.tab ? (

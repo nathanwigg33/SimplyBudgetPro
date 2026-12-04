@@ -82,12 +82,14 @@ export function Ring({
 }) {
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
+  // Each color pair gets its own gradient id, so two rings on different screens don't share one.
+  const gid = `rg-${(from + to).replace(/[^a-z0-9]/gi, '')}`;
   const p = Math.max(0, Math.min(1, pct));
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
         <Defs>
-          <SvgGrad id="rg" x1="0" y1="0" x2="1" y2="1">
+          <SvgGrad id={gid} x1="0" y1="0" x2="1" y2="1">
             <Stop offset="0" stopColor={from} />
             <Stop offset="1" stopColor={to} />
           </SvgGrad>
@@ -97,7 +99,7 @@ export function Ring({
           cx={size / 2}
           cy={size / 2}
           r={r}
-          stroke="url(#rg)"
+          stroke={`url(#${gid})`}
           strokeWidth={stroke}
           fill="none"
           strokeLinecap="round"

@@ -39,6 +39,9 @@ function worthChange(month: string, d: ReviewInput, now: Date) {
   }
   if (!startSnap || !endVals) return undefined;
   const startNet = startSnap.assets - startSnap.debts;
+  // Net worth through the month, for the little line on the net worth card.
+  const points = [startNet, ...snaps.filter((s) => s.date > startSnap.date && s.date <= end).map((s) => s.assets - s.debts)];
+  if (isCurrent) points.push(endVals.assets - endVals.debts);
   const endNet = endVals.assets - endVals.debts;
   return {
     since: before ? undefined : startSnap.date, // tracking started partway through the month
@@ -48,6 +51,7 @@ function worthChange(month: string, d: ReviewInput, now: Date) {
     debtStart: r2(startSnap.debts),
     debtEnd: r2(endVals.debts),
     debtChange: r2(endVals.debts - startSnap.debts),
+    points,
   };
 }
 
