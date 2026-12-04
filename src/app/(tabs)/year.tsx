@@ -55,57 +55,119 @@ function Legend({ items }: { items: { color: string; label: string }[] }) {
   );
 }
 
-/** Income and spending side by side for each month; tap a month to see its numbers. */
+const LEFT = colors.brand;
+const short$ = (n: number) => {
+  const a = Math.abs(n);
+  const t = a >= 1000 ? `$${(a / 1000).toFixed(a % 1000 === 0 ? 0 : 1)}k` : `$${Math.round(a)}`;
+  return n < 0 ? `−${t}` : t;
+};
+/** A round step for the dollar scale (1, 2, 2.5 or 5 × a power of ten). */
+function niceStep(range: number, ticks = 4) {
+  const raw = range / ticks;
+  const pow = Math.pow(10, Math.floor(Math.log10(raw || 1)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * pow >= raw) return m * pow;
+  return 10 * pow;
+}
+/** A bar with rounded top corners only. */
+function barPath(x: number, y: number, w: number, h: number) {
+  if (h <= 0) return '';
+  const r = Math.min(w / 2, h, 5);
+  return `M${x},${y + h} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + w - r},${y} Q${x + w},${y} ${x + w},${y + r} L${x + w},${y + h} Z`;
+}
+
+/** Income and spending side by side for each month, a line for what was left, and the tapped month's numbers. */
 function InOutBars({ months, picked, onPick }: { months: YearMonth[]; picked: number; onPick: (i: number) => void }) {
   const [w, onLayout] = useWidth();
-  const h = 150;
-  const max = Math.max(1, ...months.map((m) => Math.max(m.income, m.spent)));
-  const col = w / 12;
-  const bw = Math.max(3, Math.min(9, col * 0.3));
+  const h = 190;
+  const axisW = 40;
+  const top = 8;
+  const live = months.filter((m) => !m.future);
+  const hi = Math.max(1, ...live.map((m) => Math.max(m.income, m.spent, m.leftOver)));
+  const lo = Math.min(0, ...live.map((m) => m.leftOver));
+  const step = niceStep(hi - lo);
+  const maxV = Math.ceil(hi / step) * step;
+  const minV = Math.floor(lo / step) * step;
+  const ticks: number[] = [];
+  for (let v = minV; v <= maxV + 0.001; v += step) ticks.push(v);
+  const plotW = Math.max(0, w - axisW);
+  const col = plotW / 12;
+  const y = (v: number) => top + (1 - (v - minV) / (maxV - minV || 1)) * (h - top);
+  const zero = y(0);
+  const bw = Math.max(4, Math.min(12, col * 0.3));
+  const cx = (i: number) => axisW + col * i + col / 2;
+  const leftPts = months.map((m, i) => ({ i, m })).filter(({ m }) => !m.future && m.hasData);
+  const line = leftPts.map(({ i, m }, k) => `${k ? 'L' : 'M'}${cx(i).toFixed(1)},${y(m.leftOver).toFixed(1)}`).join(' ');
   const m = months[picked];
   return (
     <View>
       <View onLayout={onLayout} style={{ height: h }}>
         {w > 0 && (
           <Svg width={w} height={h}>
-            {[0.25, 0.5, 0.75].map((f) => (
-              <Line key={f} x1={0} x2={w} y1={h - h * f} y2={h - h * f} stroke={colors.line} strokeWidth={1} />
+            {ticks.map((t) => (
+              <Line key={t} x1={axisW} x2={w} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#D5D8E5' : colors.line} strokeWidth={t === 0 ? 1.5 : 1} strokeDasharray={t === 0 ? undefined : '3 4'} />
             ))}
+            {picked >= 0 && <Rect x={axisW + col * picked + 1} y={0} width={col - 2} height={h} rx={8} fill="#F1F0FF" />}
             {months.map((mo, i) => {
-              const cx = col * i + col / 2;
-              const ih = (mo.income / max) * (h - 6);
-              const oh = (mo.spent / max) * (h - 6);
-              const dim = picked !== i ? 0.45 : 1;
+              if (mo.future) return null;
+              const x = cx(i);
+              const ih = zero - y(mo.income);
+              const oh = zero - y(mo.spent);
               return (
-                <G key={mo.key} opacity={mo.future ? 0.25 : dim}>
-                  {i === picked && <Rect x={col * i + 1} y={0} width={col - 2} height={h} rx={8} fill={colors.track} />}
-                  <Rect x={cx - bw - 1} y={h - ih} width={bw} height={Math.max(ih, mo.income ? 2 : 0)} rx={bw / 2} fill={IN} />
-                  <Rect x={cx + 1} y={h - oh} width={bw} height={Math.max(oh, mo.spent ? 2 : 0)} rx={bw / 2} fill={OUT} />
+                <G key={mo.key} opacity={i === picked ? 1 : 0.8}>
+                  <Path d={barPath(x - bw - 1, zero - ih, bw, ih)} fill={IN} />
+                  <Path d={barPath(x + 1, zero - oh, bw, oh)} fill={OUT} />
                 </G>
               );
             })}
+            {leftPts.length > 1 && <Path d={line} stroke={LEFT} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />}
+            {leftPts.map(({ i, m: mo }) => (
+              <Circle key={mo.key} cx={cx(i)} cy={y(mo.leftOver)} r={i === picked ? 5 : 3.5} fill="#fff" stroke={mo.leftOver < 0 ? colors.bad : LEFT} strokeWidth={2.5} />
+            ))}
           </Svg>
         )}
-        <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
+        {/* Dollar scale */}
+        {w > 0 &&
+          ticks.map((t) => (
+            <Text key={t} style={[styles.yTick, { top: y(t) - 7 }]}>
+              {short$(t)}
+            </Text>
+          ))}
+        <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', left: axisW }]}>
           {months.map((mo, i) => (
             <Tap key={mo.key} haptic={false} style={{ flex: 1 }} onPress={() => !mo.future && onPick(i)} accessibilityLabel={MONTH_SHORT[i]} />
           ))}
         </View>
       </View>
-      <View style={styles.axis}>
+      <View style={[styles.axis, { marginLeft: axisW }]}>
         {MONTH_LETTERS.map((l, i) => (
-          <Text key={i} style={[styles.axisText, i === picked && { color: colors.ink, fontWeight: '800' }]}>
+          <Text key={i} style={[styles.axisText, i === picked && { color: colors.brand, fontWeight: '800' }, months[i].future && { opacity: 0.4 }]}>
             {l}
           </Text>
         ))}
       </View>
-      <View style={styles.picked}>
-        <Text style={styles.pickedMonth}>{MONTH_SHORT[picked]}</Text>
-        <Text style={styles.pickedText}>
-          <Text style={{ color: IN, fontWeight: '800' }}>{money(m.income)}</Text> in ·{' '}
-          <Text style={{ color: OUT, fontWeight: '800' }}>{money(m.spent)}</Text> out ·{' '}
-          <Text style={{ color: m.leftOver >= 0 ? colors.good : colors.bad, fontWeight: '800' }}>{signed(m.leftOver)}</Text>
-        </Text>
+      <Text style={styles.pickedTitle}>
+        {MONTH_SHORT[picked]} {m.key.slice(0, 4)}
+        {!m.hasData ? ' · no activity' : ''}
+      </Text>
+      <View style={styles.pickedRow}>
+        <View style={[styles.pickedBox, { backgroundColor: '#E8F7EF' }]}>
+          <Text style={[styles.pickedLabel, { color: IN }]}>Money in</Text>
+          <Text style={styles.pickedVal} numberOfLines={1} adjustsFontSizeToFit>
+            {money(m.income)}
+          </Text>
+        </View>
+        <View style={[styles.pickedBox, { backgroundColor: '#FEF0E6' }]}>
+          <Text style={[styles.pickedLabel, { color: OUT }]}>Money out</Text>
+          <Text style={styles.pickedVal} numberOfLines={1} adjustsFontSizeToFit>
+            {money(m.spent)}
+          </Text>
+        </View>
+        <View style={[styles.pickedBox, { backgroundColor: m.leftOver < 0 ? colors.badBg : '#EFEDFF' }]}>
+          <Text style={[styles.pickedLabel, { color: m.leftOver < 0 ? colors.bad : LEFT }]}>Left over</Text>
+          <Text style={[styles.pickedVal, m.leftOver < 0 && { color: colors.bad }]} numberOfLines={1} adjustsFontSizeToFit>
+            {money(m.leftOver)}
+          </Text>
+        </View>
       </View>
     </View>
   );
@@ -329,7 +391,7 @@ export default function YearTab() {
             </View>
 
             {/* In vs out */}
-            <Section title="Money in vs out" right={<Legend items={[{ color: IN, label: 'In' }, { color: OUT, label: 'Out' }]} />}>
+            <Section title="Money in vs out" right={<Legend items={[{ color: IN, label: 'In' }, { color: OUT, label: 'Out' }, { color: colors.brand, label: 'Left over' }]} />}>
               <InOutBars months={y.months} picked={picked} onPick={setPicked} />
             </Section>
 
@@ -521,9 +583,12 @@ const styles = StyleSheet.create({
 
   axis: { flexDirection: 'row', marginTop: 6 },
   axisText: { flex: 1, textAlign: 'center', fontSize: 11, fontWeight: '600', color: colors.faint },
-  picked: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, backgroundColor: colors.bg, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12 },
-  pickedMonth: { fontSize: 14, fontWeight: '800', color: colors.ink },
-  pickedText: { fontSize: 13, color: colors.sub, flex: 1 },
+  yTick: { position: 'absolute', left: 0, width: 34, textAlign: 'right', fontSize: 10, fontWeight: '600', color: colors.faint },
+  pickedTitle: { fontSize: 14, fontWeight: '800', color: colors.ink, marginTop: 16 },
+  pickedRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
+  pickedBox: { flex: 1, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 10 },
+  pickedLabel: { fontSize: 11, fontWeight: '800' },
+  pickedVal: { fontSize: 17, fontWeight: '800', color: colors.ink, marginTop: 2, letterSpacing: -0.3 },
 
   tr: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, minHeight: 38 },
   thead: { backgroundColor: colors.bg },
