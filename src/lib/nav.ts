@@ -9,6 +9,7 @@ export const DESTINATIONS: { key: string; label: string; title?: string; icon: I
   { key: 'debt', label: 'Debt', icon: 'debt', emoji: '🧾', path: '/debt', tab: true, blurb: 'Payoff plan and progress' },
   { key: 'retirement', label: 'Retire', title: 'Retirement', icon: 'retire', emoji: '🌴', path: '/retirement', tab: true, blurb: '401(k), IRA, HSA and limits' },
   { key: 'review', label: 'Review', title: 'Monthly review', icon: 'review', emoji: '🗓️', path: '/review', tab: true, blurb: 'Your month in review' },
+  { key: 'year', label: 'Year', title: 'Yearly review', icon: 'year', emoji: '📆', path: '/year', tab: true, blurb: 'Month by month, side by side' },
   { key: 'settings', label: 'Settings', icon: 'gear', emoji: '⚙️', path: '/settings', tab: true, blurb: 'Accounts, backup, sign out' },
   { key: 'recurring', label: 'Bills & paychecks', icon: 'activity', emoji: '🔁', path: '/recurring', tab: false, blurb: 'Recurring bills, paychecks, contributions' },
 ];
