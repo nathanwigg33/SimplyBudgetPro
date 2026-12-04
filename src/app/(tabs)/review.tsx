@@ -11,23 +11,10 @@ import { useStore } from '../../lib/store';
 import { colors, typeMeta } from '../../lib/theme';
 
 const SHOW_CATS = 6;
-
-/** Gradients for each story card. */
-const G = {
-  kept: ['#0B9466', '#1FBF7F'] as const,
-  lost: ['#C9303A', '#F0606A'] as const,
-  cats: ['#FF8A3D', '#F7568B'] as const,
-  worth: ['#3B2FD9', '#9B5CF2'] as const,
-  debt: ['#7A3A1E', '#C8642E'] as const,
-  places: ['#F2711C', '#F9A23B'] as const,
-  saved: ['#0284C7', '#38BDF8'] as const,
-  retire: ['#0F9D8F', '#34D1BF'] as const,
-  compare: ['#4338CA', '#6D7CF5'] as const,
-  biggest: ['#DB2777', '#F472B6'] as const,
-};
+const C = { worth: '#5B4CF0', debt: '#C2410C', saved: '#0EA5E9', retire: '#0F9D8F', spend: '#F2711C', pink: '#DB2777' };
 
 /** A small line of net worth through the month. */
-function Sparkline({ points, width = 300, height = 64 }: { points: number[]; width?: number; height?: number }) {
+function Sparkline({ points, color, width = 300, height = 56 }: { points: number[]; color: string; width?: number; height?: number }) {
   if (points.length < 2) return null;
   const min = Math.min(...points);
   const max = Math.max(...points);
@@ -40,45 +27,54 @@ function Sparkline({ points, width = 300, height = 64 }: { points: number[]; wid
   return (
     <Svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
       <Defs>
-        <SvgGrad id="spark" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.35} />
-          <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+        <SvgGrad id="rv-spark" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor={color} stopOpacity={0.18} />
+          <Stop offset="1" stopColor={color} stopOpacity={0} />
         </SvgGrad>
       </Defs>
-      <Path d={area} fill="url(#spark)" />
-      <Path d={line} stroke="#FFFFFF" strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-      <Circle cx={lx} cy={ly} r={4.5} fill="#FFFFFF" />
+      <Path d={area} fill="url(#rv-spark)" />
+      <Path d={line} stroke={color} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+      <Circle cx={lx} cy={ly} r={4} fill={color} />
     </Svg>
   );
 }
 
-function Story({ c, children }: { c: readonly [string, string]; children: React.ReactNode }) {
+function Section({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <LinearGradient colors={c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.story}>
-      {children}
-    </LinearGradient>
+    <>
+      <View style={styles.sectionRow}>
+        <Text style={styles.section}>{title}</Text>
+        {right}
+      </View>
+      <View style={styles.card}>{children}</View>
+    </>
   );
 }
 
-/** A small square highlight card. */
-function Tile({ c, emoji, label, value, sub }: { c: readonly [string, string]; emoji: string; label: string; value: string; sub?: string }) {
+/** One line in a card: tinted emoji, label and note, and the number on the right. */
+function Row({ emoji, tint, label, note, value, valueColor, first }: { emoji: string; tint: string; label: string; note?: string; value?: string; valueColor?: string; first?: boolean }) {
   return (
-    <LinearGradient colors={c} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.tile}>
-      <Text style={styles.tileEmoji}>{emoji}</Text>
-      <Text style={styles.tileLabel}>{label}</Text>
-      <Text style={styles.tileVal} numberOfLines={1} adjustsFontSizeToFit>
-        {value}
-      </Text>
-      {sub ? (
-        <Text style={styles.tileSub} numberOfLines={2}>
-          {sub}
-        </Text>
-      ) : null}
-    </LinearGradient>
+    <View style={[styles.row, !first && styles.divider]}>
+      <View style={[styles.badge, { backgroundColor: tint }]}>
+        <Text style={{ fontSize: 18 }}>{emoji}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        {note ? (
+          <Text style={styles.rowNote} numberOfLines={1}>
+            {note}
+          </Text>
+        ) : null}
+      </View>
+      {value ? <Text style={[styles.rowVal, valueColor ? { color: valueColor } : null]}>{value}</Text> : null}
+    </View>
   );
 }
 
-/** A look back at one month: money in and out, each category, net worth and debt, and highlights. */
+const signed = (n: number) => `${n >= 0 ? '+' : '−'}${money(Math.abs(n))}`;
+const tint = (hex: string) => `${hex}1A`;
+
+/** A look back at one month: the summary first, then spending, savings & net worth, debt and highlights. */
 export default function ReviewTab() {
   const insets = useSafeAreaInsets();
   const categories = useStore((s) => s.categories);
@@ -97,15 +93,16 @@ export default function ReviewTab() {
     () => monthReview(month, { categories, txns, transfers, accounts, worthItems, snapshots, warnAt }),
     [month, categories, txns, transfers, accounts, worthItems, snapshots, warnAt],
   );
-  const { s } = r;
+  const { s, worth } = r;
   const canBack = month > earliest;
   const canFwd = month < current;
   const mName = (k: string) => monthLabel(k).split(' ')[0];
   const kept = s.leftOver >= 0;
   const keptPct = s.income > 0 ? Math.max(0, s.leftOver) / s.income : 0;
   const cats = allCats ? r.cats : r.cats.slice(0, SHOW_CATS);
-  const allOnBudget = r.budgetedCount > 0 && r.onBudget === r.budgetedCount;
   const overCount = r.budgetedCount - r.onBudget;
+  const under = s.spent <= s.outBudget;
+  const topPlace = r.places[0]?.total ?? 0;
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 50 }}>
@@ -130,186 +127,231 @@ export default function ReviewTab() {
       </LinearGradient>
 
       <View style={{ paddingHorizontal: 16, marginTop: -26 }}>
-        {r.txnCount === 0 && !r.worth ? (
-          <View style={styles.empty}>
+        {r.txnCount === 0 && !worth ? (
+          <View style={[styles.card, { alignItems: 'center', paddingVertical: 34 }]}>
             <Text style={{ fontSize: 44 }}>🗓️</Text>
             <Text style={styles.emptyTitle}>Nothing logged this month</Text>
             <Text style={styles.emptySub}>Transactions you add for {monthLabel(month)} will show up here.</Text>
           </View>
         ) : (
           <>
-            {/* Money in vs out */}
-            <Story c={kept ? G.kept : G.lost}>
+            {/* Summary */}
+            <LinearGradient colors={kept ? ['#0B9466', '#1FBF7F'] : ['#C9303A', '#F0606A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.summary}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.storyEyebrow}>{kept ? (s.isCurrent ? '🎉 Left over so far' : '🎉 You kept') : '⚠️ You overspent by'}</Text>
-                  <Text style={styles.storyBig} numberOfLines={1} adjustsFontSizeToFit>
+                  <Text style={styles.sumEyebrow}>{kept ? (s.isCurrent ? '🎉 Left over so far' : '🎉 You kept') : '⚠️ You overspent by'}</Text>
+                  <Text style={styles.sumBig} numberOfLines={1} adjustsFontSizeToFit>
                     {money(Math.abs(s.leftOver))}
-                  </Text>
-                  <Text style={styles.storyLine}>
-                    {money(s.income)} in · {money(s.spent)} out
                   </Text>
                 </View>
                 {s.income > 0 && (
-                  <Ring pct={keptPct} size={92} stroke={10} track="rgba(255,255,255,0.22)" from="#FFFFFF" to="#D7FBE8">
+                  <Ring pct={keptPct} size={84} stroke={9} track="rgba(255,255,255,0.22)" from="#FFFFFF" to="#D7FBE8">
                     <Text style={styles.ringPct}>{Math.round(keptPct * 100)}%</Text>
                     <Text style={styles.ringSub}>kept</Text>
                   </Ring>
                 )}
               </View>
-              <View style={styles.storySplit}>
+              <View style={styles.sumSplit}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.splitLabel}>Planned left over</Text>
-                  <Text style={styles.splitVal}>{money(r.plannedLeft)}</Text>
+                  <Text style={styles.splitLabel}>Money in</Text>
+                  <Text style={styles.splitVal}>{money(s.income)}</Text>
                 </View>
                 <View style={styles.splitDivider} />
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.splitLabel}>Spending vs plan</Text>
-                  <Text style={styles.splitVal}>{s.spent <= s.outBudget ? `${money(s.outBudget - s.spent)} under` : `${money(s.spent - s.outBudget)} over`}</Text>
+                  <Text style={styles.splitLabel}>Money out</Text>
+                  <Text style={styles.splitVal}>{money(s.spent)}</Text>
+                </View>
+                <View style={styles.splitDivider} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.splitLabel}>Planned</Text>
+                  <Text style={styles.splitVal}>{money(r.plannedLeft)}</Text>
                 </View>
               </View>
-            </Story>
+            </LinearGradient>
 
-            {/* Categories */}
+            {/* Quick stats */}
+            <View style={styles.stats}>
+              <View style={styles.stat}>
+                <Text style={styles.statLabel}>📈 Net worth</Text>
+                <Text style={[styles.statVal, worth && { color: worth.netChange >= 0 ? colors.good : colors.bad }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {worth ? signed(worth.netChange) : '—'}
+                </Text>
+              </View>
+              <View style={styles.stat}>
+                <Text style={styles.statLabel}>💳 Debt</Text>
+                <Text style={[styles.statVal, worth && { color: worth.debtChange <= 0 ? colors.good : colors.bad }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {worth ? signed(worth.debtChange) : '—'}
+                </Text>
+              </View>
+              <View style={styles.stat}>
+                <Text style={styles.statLabel}>🐷 Saved</Text>
+                <Text style={[styles.statVal, { color: C.saved }]} numberOfLines={1} adjustsFontSizeToFit>
+                  {money(r.saved)}
+                </Text>
+              </View>
+            </View>
+
+            {/* Spending */}
             {r.cats.length > 0 && (
-              <Story c={G.cats}>
-                <Text style={styles.storyEyebrow}>{allOnBudget ? '🏅 Every category on budget' : '🎯 Budget check'}</Text>
-                <Text style={styles.storyMid}>{r.budgetedCount > 0 ? `${r.onBudget} of ${r.budgetedCount} on budget` : 'Where it went'}</Text>
-                {overCount > 0 && <Text style={styles.storyLine}>{overCount === 1 ? '1 category went over' : `${overCount} categories went over`}</Text>}
-                <View style={styles.inner}>
-                  {cats.map((l, i) => {
-                    const over = l.status === 'over';
-                    const meta = typeMeta[l.cat.type];
-                    return (
-                      <View key={l.cat.id} style={[styles.catRow, i > 0 && styles.catDivider]}>
-                        <View style={[styles.catEmoji, { backgroundColor: meta.tint }]}>
-                          <Text style={{ fontSize: 18 }}>{l.cat.emoji}</Text>
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <View style={styles.rowBetween}>
-                            <Text style={styles.catName} numberOfLines={1}>
-                              {l.cat.name}
-                            </Text>
-                            <Text style={styles.catAmt}>
-                              {money(l.actual)}
-                              {l.budget > 0 && <Text style={styles.catOf}> / {money(l.budget)}</Text>}
-                            </Text>
-                          </View>
-                          {l.budget > 0 && (
-                            <View style={styles.track}>
-                              <View style={{ width: `${Math.min(1, l.pct) * 100}%`, height: '100%', borderRadius: 4, backgroundColor: over ? colors.bad : meta.color }} />
-                            </View>
-                          )}
-                          {over && <Text style={styles.overText}>Over by {money(l.actual - l.budget)}</Text>}
-                        </View>
-                      </View>
-                    );
-                  })}
-                  {r.cats.length > SHOW_CATS && (
-                    <Tap onPress={() => setAllCats(!allCats)} style={styles.more}>
-                      <Text style={styles.moreText}>{allCats ? 'Show less' : `Show all ${r.cats.length} categories`}</Text>
-                    </Tap>
-                  )}
+              <Section
+                title="Spending"
+                right={
+                  r.budgetedCount > 0 ? (
+                    <Text style={[styles.pill, overCount === 0 ? { color: colors.good, backgroundColor: colors.goodBg } : { color: colors.bad, backgroundColor: colors.badBg }]}>
+                      {r.onBudget} of {r.budgetedCount} on budget
+                    </Text>
+                  ) : undefined
+                }
+              >
+                <View style={styles.planLine}>
+                  <Text style={styles.planText}>
+                    {money(s.spent)} of {money(s.outBudget)} planned
+                  </Text>
+                  <Text style={[styles.planText, { color: under ? colors.good : colors.bad, fontWeight: '800' }]}>
+                    {under ? `${money(s.outBudget - s.spent)} under` : `${money(s.spent - s.outBudget)} over`}
+                  </Text>
                 </View>
-              </Story>
+                {cats.map((l) => {
+                  const over = l.status === 'over';
+                  const meta = typeMeta[l.cat.type];
+                  return (
+                    <View key={l.cat.id} style={[styles.row, styles.divider]}>
+                      <View style={[styles.badge, { backgroundColor: meta.tint }]}>
+                        <Text style={{ fontSize: 18 }}>{l.cat.emoji}</Text>
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.rowLabel} numberOfLines={1}>
+                            {l.cat.name}
+                          </Text>
+                          <Text style={styles.catAmt}>
+                            {money(l.actual)}
+                            {l.budget > 0 && <Text style={styles.catOf}> / {money(l.budget)}</Text>}
+                          </Text>
+                        </View>
+                        {l.budget > 0 && (
+                          <View style={styles.track}>
+                            <View style={{ width: `${Math.min(1, l.pct) * 100}%`, height: '100%', borderRadius: 4, backgroundColor: over ? colors.bad : meta.color }} />
+                          </View>
+                        )}
+                        {over && <Text style={styles.overText}>Over by {money(l.actual - l.budget)}</Text>}
+                      </View>
+                    </View>
+                  );
+                })}
+                {r.cats.length > SHOW_CATS && (
+                  <Tap onPress={() => setAllCats(!allCats)} style={[styles.moreBtn, styles.divider]}>
+                    <Text style={styles.moreText}>{allCats ? 'Show less' : `Show all ${r.cats.length} categories`}</Text>
+                  </Tap>
+                )}
+              </Section>
             )}
 
-            {/* Net worth */}
-            <Story c={G.worth}>
-              <Text style={styles.storyEyebrow}>📈 Net worth</Text>
-              {r.worth ? (
-                <>
-                  <Text style={styles.storyBig}>
-                    {r.worth.netChange >= 0 ? '+' : '−'}
-                    {money(Math.abs(r.worth.netChange))}
-                  </Text>
-                  <Text style={styles.storyLine}>
-                    {money(r.worth.startNet)} → {money(r.worth.endNet)}
-                    {r.worth.since ? ` · since ${shortDate(r.worth.since)}` : ''}
-                  </Text>
-                  <View style={{ marginTop: 12 }}>
-                    <Sparkline points={r.worth.points} />
+            {/* Savings & net worth */}
+            <Section title="Savings & net worth">
+              {worth ? (
+                <View style={{ paddingTop: 14 }}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.rowLabel}>Net worth</Text>
+                    <Text style={[styles.bigVal, { color: worth.netChange >= 0 ? colors.good : colors.bad }]}>{signed(worth.netChange)}</Text>
                   </View>
-                </>
+                  <Text style={styles.rowNote}>
+                    {money(worth.startNet)} → {money(worth.endNet)}
+                    {worth.since ? ` · since ${shortDate(worth.since)}` : ''}
+                  </Text>
+                  <View style={{ marginTop: 10, marginBottom: 4 }}>
+                    <Sparkline points={worth.points} color={C.worth} />
+                  </View>
+                </View>
               ) : (
-                <Text style={[styles.storyLine, { marginTop: 6 }]}>Net worth tracking started after this month, so there’s no before-and-after yet.</Text>
+                <Text style={[styles.rowNote, { paddingVertical: 14 }]}>Net worth tracking started after this month, so there’s no before-and-after yet.</Text>
               )}
-            </Story>
+              <Row emoji="🐷" tint={tint(C.saved)} label="Saved & invested" note="Savings and investing categories" value={money(r.saved)} valueColor={C.saved} />
+              {r.retireYou + r.retireMatch > 0 && (
+                <Row
+                  emoji="🌴"
+                  tint={tint(C.retire)}
+                  label="Into retirement"
+                  note={`${money(r.retireYou)} from you${r.retireMatch > 0 ? ` + ${money(r.retireMatch)} match` : ''}`}
+                  value={money(r.retireYou + r.retireMatch)}
+                  valueColor={C.retire}
+                />
+              )}
+            </Section>
 
             {/* Debt */}
-            <Story c={G.debt}>
-              <Text style={styles.storyEyebrow}>💳 Debt</Text>
-              {r.worth && (
-                <>
-                  <Text style={styles.storyBig}>{money(Math.abs(r.worth.debtChange))}</Text>
-                  <Text style={styles.storyLine}>
-                    {r.worth.debtChange <= 0 ? 'less owed' : 'more owed'} · {money(r.worth.debtStart)} → {money(r.worth.debtEnd)}
-                  </Text>
-                </>
+            <Section title="Debt">
+              {worth && (
+                <Row
+                  first
+                  emoji="📉"
+                  tint={tint(C.debt)}
+                  label={worth.debtChange <= 0 ? 'Owed less' : 'Owed more'}
+                  note={`${money(worth.debtStart)} → ${money(worth.debtEnd)}`}
+                  value={money(Math.abs(worth.debtChange))}
+                  valueColor={worth.debtChange <= 0 ? colors.good : colors.bad}
+                />
               )}
-              <View style={styles.storySplit}>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.splitLabel}>Payments made</Text>
-                  <Text style={styles.splitVal}>{money(r.debtPaid)}</Text>
+              <Row first={!worth} emoji="💳" tint={tint(C.debt)} label="Payments made" note="Card and loan payments" value={money(r.debtPaid)} />
+              {worth && worth.debtStart > 0 && worth.debtChange < 0 && (
+                <View style={[styles.divider, { paddingVertical: 14 }]}>
+                  <View style={styles.rowBetween}>
+                    <Text style={styles.rowLabel}>Paid down this month</Text>
+                    <Text style={[styles.rowVal, { color: colors.good }]}>{Math.round((-worth.debtChange / worth.debtStart) * 100)}%</Text>
+                  </View>
+                  <View style={[styles.track, { height: 8, marginTop: 8 }]}>
+                    <View style={{ width: `${Math.min(1, -worth.debtChange / worth.debtStart) * 100}%`, height: '100%', borderRadius: 4, backgroundColor: colors.good }} />
+                  </View>
                 </View>
-                {r.worth && r.worth.debtStart > 0 && (
-                  <>
-                    <View style={styles.splitDivider} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.splitLabel}>Paid down</Text>
-                      <Text style={styles.splitVal}>{Math.max(0, Math.round((-r.worth.debtChange / r.worth.debtStart) * 100))}% of it</Text>
-                    </View>
-                  </>
-                )}
-              </View>
-            </Story>
+              )}
+            </Section>
 
             {/* Highlights */}
-            <Text style={styles.section}>✨ Highlights</Text>
-            {r.places.length > 0 && (
-              <Story c={G.places}>
-                <Text style={styles.storyEyebrow}>🛍️ Top spot</Text>
-                <Text style={styles.storyMid} numberOfLines={1}>
-                  {r.places[0].name}
-                </Text>
-                <Text style={styles.storyLine}>
-                  {money(r.places[0].total)}
-                  {r.places[0].count > 1 ? ` over ${r.places[0].count} visits` : ''}
-                </Text>
-                {r.places.length > 1 && (
-                  <View style={styles.podium}>
-                    {r.places.slice(1).map((p, i) => (
-                      <View key={p.name} style={styles.podiumItem}>
-                        <Text style={styles.podiumRank}>#{i + 2}</Text>
-                        <Text style={styles.podiumName} numberOfLines={1}>
-                          {p.name}
-                        </Text>
-                        <Text style={styles.podiumAmt}>{money(p.total)}</Text>
+            {(r.places.length > 0 || r.biggest || r.prev) && (
+              <Section title="Highlights">
+                {r.places.length > 0 && (
+                  <View style={{ paddingVertical: 14 }}>
+                    <Text style={styles.rowLabel}>Top spots</Text>
+                    {r.places.map((p, i) => (
+                      <View key={p.name} style={{ marginTop: 10 }}>
+                        <View style={styles.rowBetween}>
+                          <Text style={styles.place} numberOfLines={1}>
+                            <Text style={{ color: C.spend, fontWeight: '800' }}>{i + 1} </Text>
+                            {p.name}
+                            {p.count > 1 ? <Text style={styles.catOf}>  ×{p.count}</Text> : null}
+                          </Text>
+                          <Text style={styles.catAmt}>{money(p.total)}</Text>
+                        </View>
+                        <View style={styles.track}>
+                          <View style={{ width: `${topPlace ? (p.total / topPlace) * 100 : 0}%`, height: '100%', borderRadius: 4, backgroundColor: C.spend, opacity: 1 - i * 0.25 }} />
+                        </View>
                       </View>
                     ))}
                   </View>
                 )}
-              </Story>
+                {r.biggest && (
+                  <Row
+                    first={r.places.length === 0}
+                    emoji={r.biggestCat?.emoji ?? '🧾'}
+                    tint={tint(C.pink)}
+                    label="Biggest purchase"
+                    note={`${r.biggest.desc || r.biggestCat?.name} · ${shortDate(r.biggest.date)}`}
+                    value={money(r.biggest.amount)}
+                  />
+                )}
+                {r.prev && (
+                  <Row
+                    first={r.places.length === 0 && !r.biggest}
+                    emoji={s.spent <= r.prev.spent ? '📉' : '📈'}
+                    tint={tint(C.worth)}
+                    label={`Spending vs ${mName(r.prev.month)}`}
+                    note={`${mName(r.prev.month)}: ${money(r.prev.spent)}${s.isCurrent ? ' · this month so far' : ''}`}
+                    value={`${money(Math.abs(s.spent - r.prev.spent))} ${s.spent <= r.prev.spent ? 'less' : 'more'}`}
+                    valueColor={s.spent <= r.prev.spent ? colors.good : colors.bad}
+                  />
+                )}
+              </Section>
             )}
-
-            <View style={styles.tiles}>
-              {r.biggest && (
-                <Tile c={G.biggest} emoji="🧾" label="Biggest purchase" value={money(r.biggest.amount)} sub={`${r.biggest.desc || r.biggestCat?.name} · ${shortDate(r.biggest.date)}`} />
-              )}
-              <Tile c={G.saved} emoji="🐷" label="Saved & invested" value={money(r.saved)} />
-              {r.retireYou + r.retireMatch > 0 && (
-                <Tile c={G.retire} emoji="🌴" label="Into retirement" value={money(r.retireYou + r.retireMatch)} sub={r.retireMatch > 0 ? `incl. ${money(r.retireMatch)} match` : undefined} />
-              )}
-              {r.prev && (
-                <Tile
-                  c={G.compare}
-                  emoji={s.spent <= r.prev.spent ? '📉' : '📈'}
-                  label={`Spending vs ${mName(r.prev.month)}`}
-                  value={`${money(Math.abs(s.spent - r.prev.spent))} ${s.spent <= r.prev.spent ? 'less' : 'more'}`}
-                  sub={s.isCurrent ? 'so far this month' : undefined}
-                />
-              )}
-            </View>
           </>
         )}
       </View>
@@ -326,42 +368,44 @@ const styles = StyleSheet.create({
   month: { color: '#fff', fontSize: 28, fontWeight: '800', letterSpacing: -0.8 },
   statusPill: { marginTop: 6, backgroundColor: white(0.2), paddingHorizontal: 12, paddingVertical: 4, borderRadius: 12 },
   statusText: { color: '#fff', fontSize: 12, fontWeight: '700' },
-  empty: { backgroundColor: colors.card, borderRadius: 26, alignItems: 'center', paddingVertical: 34, paddingHorizontal: 20 },
   emptyTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, marginTop: 8 },
   emptySub: { fontSize: 14, color: colors.sub, textAlign: 'center', marginTop: 4 },
-  story: { borderRadius: 26, padding: 20, marginBottom: 14, overflow: 'hidden' },
-  storyEyebrow: { color: white(0.92), fontSize: 14, fontWeight: '700' },
-  storyBig: { color: '#fff', fontSize: 40, fontWeight: '800', letterSpacing: -1.3, marginTop: 4 },
-  storyMid: { color: '#fff', fontSize: 26, fontWeight: '800', letterSpacing: -0.6, marginTop: 4 },
-  storyLine: { color: white(0.9), fontSize: 14, fontWeight: '600', marginTop: 2 },
-  storySplit: { flexDirection: 'row', alignItems: 'center', marginTop: 16, backgroundColor: white(0.16), borderRadius: 16, padding: 12 },
-  splitDivider: { width: 1, alignSelf: 'stretch', backgroundColor: white(0.25), marginHorizontal: 12 },
-  splitLabel: { color: white(0.8), fontSize: 12, fontWeight: '600' },
-  splitVal: { color: '#fff', fontSize: 16, fontWeight: '800', marginTop: 2 },
-  ringPct: { color: '#fff', fontSize: 20, fontWeight: '800' },
-  ringSub: { color: white(0.85), fontSize: 11, fontWeight: '700' },
-  inner: { backgroundColor: '#fff', borderRadius: 18, marginTop: 14, paddingHorizontal: 12, paddingVertical: 4 },
-  catRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 11 },
-  catDivider: { borderTopWidth: 1, borderTopColor: colors.line },
-  catEmoji: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+
+  summary: { borderRadius: 24, padding: 18 },
+  sumEyebrow: { color: white(0.92), fontSize: 14, fontWeight: '700' },
+  sumBig: { color: '#fff', fontSize: 38, fontWeight: '800', letterSpacing: -1.2, marginTop: 2 },
+  sumSplit: { flexDirection: 'row', alignItems: 'center', marginTop: 14, backgroundColor: white(0.16), borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 },
+  splitDivider: { width: 1, alignSelf: 'stretch', backgroundColor: white(0.25), marginHorizontal: 10 },
+  splitLabel: { color: white(0.8), fontSize: 11, fontWeight: '700' },
+  splitVal: { color: '#fff', fontSize: 15, fontWeight: '800', marginTop: 2 },
+  ringPct: { color: '#fff', fontSize: 18, fontWeight: '800' },
+  ringSub: { color: white(0.85), fontSize: 10, fontWeight: '700' },
+
+  stats: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  stat: { flex: 1, backgroundColor: colors.card, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 12 },
+  statLabel: { fontSize: 12, fontWeight: '700', color: colors.sub },
+  statVal: { fontSize: 17, fontWeight: '800', color: colors.ink, marginTop: 4, letterSpacing: -0.3 },
+
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 10, paddingHorizontal: 4 },
+  section: { fontSize: 13, fontWeight: '800', color: colors.sub, textTransform: 'uppercase', letterSpacing: 0.8 },
+  pill: { fontSize: 12, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, overflow: 'hidden' },
+  card: { backgroundColor: colors.card, borderRadius: 22, paddingHorizontal: 16 },
+
+  planLine: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 12 },
+  planText: { fontSize: 13, fontWeight: '600', color: colors.sub },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13 },
+  divider: { borderTopWidth: 1, borderTopColor: colors.line },
+  badge: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  catName: { fontSize: 15, fontWeight: '700', color: colors.ink, flexShrink: 1 },
+  rowLabel: { fontSize: 15, fontWeight: '700', color: colors.ink, flexShrink: 1 },
+  rowNote: { fontSize: 13, color: colors.sub, marginTop: 1 },
+  rowVal: { fontSize: 16, fontWeight: '800', color: colors.ink },
+  bigVal: { fontSize: 22, fontWeight: '800', letterSpacing: -0.5 },
   catAmt: { fontSize: 14, fontWeight: '800', color: colors.ink },
   catOf: { fontSize: 12, fontWeight: '500', color: colors.faint },
   track: { height: 6, borderRadius: 4, backgroundColor: colors.track, overflow: 'hidden', marginTop: 6 },
   overText: { fontSize: 12, fontWeight: '700', color: colors.bad, marginTop: 4 },
-  more: { borderTopWidth: 1, borderTopColor: colors.line, paddingVertical: 12, alignItems: 'center' },
-  moreText: { fontSize: 14, fontWeight: '700', color: '#E2577A' },
-  section: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 6, marginBottom: 10, marginLeft: 4 },
-  podium: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  podiumItem: { flex: 1, backgroundColor: white(0.18), borderRadius: 14, padding: 10 },
-  podiumRank: { color: white(0.8), fontSize: 12, fontWeight: '800' },
-  podiumName: { color: '#fff', fontSize: 14, fontWeight: '700', marginTop: 2 },
-  podiumAmt: { color: '#fff', fontSize: 15, fontWeight: '800', marginTop: 2 },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  tile: { width: '47.8%', borderRadius: 22, padding: 16, minHeight: 138 },
-  tileEmoji: { fontSize: 24 },
-  tileLabel: { color: white(0.88), fontSize: 13, fontWeight: '700', marginTop: 8 },
-  tileVal: { color: '#fff', fontSize: 22, fontWeight: '800', letterSpacing: -0.5, marginTop: 2 },
-  tileSub: { color: white(0.85), fontSize: 12, fontWeight: '600', marginTop: 2 },
+  moreBtn: { paddingVertical: 13, alignItems: 'center' },
+  moreText: { fontSize: 14, fontWeight: '700', color: colors.brand },
+  place: { fontSize: 15, fontWeight: '600', color: colors.ink, flex: 1 },
 });
