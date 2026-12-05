@@ -10,7 +10,7 @@ import { money } from '../../lib/format';
 import { itemValue, retirementKinds } from '../../lib/networth';
 import { useStore } from '../../lib/store';
 import { signOut, useAuth, useSync } from '../../lib/sync';
-import { accountKinds, applyScheme, colors, scheme, Scheme, schemePreview } from '../../lib/theme';
+import { accountKinds, applyScheme, colors, Scheme, schemePref, SchemePref, schemePreview } from '../../lib/theme';
 
 export default function Settings() {
   const insets = useSafeAreaInsets();
@@ -97,14 +97,8 @@ export default function Settings() {
 
       <SectionTitle>Color scheme</SectionTitle>
       <View style={styles.schemes}>
-        {(
-          [
-            ['colorful', 'Colorful', 'Bright and playful', '#F4F5FA', '#3B2FD9', '#B067F0'],
-            ['slate', 'Cool slate', 'Clean and simple', '#F3F5F8', '#1F2A38', '#3B5B7E'],
-            ['mono', 'Black & white', 'Just the basics', '#F5F5F5', '#111111', '#5C5C5C'],
-          ] as [Scheme, string, string, string, string, string][]
-        ).map(([key, label, sub, bg, h1, h2]) => {
-          const on = scheme === key;
+        {SCHEMES.map(({ key, label, sub }) => {
+          const on = schemePref === key;
           return (
             <Tap
               key={key}
@@ -114,25 +108,25 @@ export default function Settings() {
               accessibilityState={{ checked: on }}
               accessibilityLabel={`${label} color scheme`}
             >
-              {/* A tiny preview of the app in this scheme */}
-              <View style={[styles.preview, { backgroundColor: bg }]}>
-                <View style={[styles.previewHead, { backgroundColor: h1 }]}>
-                  <View style={[styles.previewBar, { backgroundColor: h2, width: '55%' }]} />
-                </View>
-                <View style={styles.previewDots}>
-                  {schemePreview[key].map((c) => (
-                    <View key={c} style={[styles.previewDot, { backgroundColor: c }]} />
-                  ))}
-                </View>
+              {/* A tiny preview of the app in this scheme (Automatic shows light and dark side by side) */}
+              <View style={{ flexDirection: 'row', gap: 4 }}>
+                {(key === 'auto' ? (['colorful', 'dark'] as Scheme[]) : [key]).map((k) => (
+                  <View key={k} style={[styles.preview, { flex: 1, backgroundColor: MINI[k].bg }]}>
+                    <View style={[styles.previewHead, { backgroundColor: MINI[k].head }]}>
+                      <View style={[styles.previewBar, { backgroundColor: MINI[k].bar, width: '55%' }]} />
+                    </View>
+                    <View style={styles.previewDots}>
+                      {schemePreview[k].slice(0, key === 'auto' ? 3 : 5).map((c) => (
+                        <View key={c} style={[styles.previewDot, { backgroundColor: c }]} />
+                      ))}
+                    </View>
+                  </View>
+                ))}
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 4 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 6 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.schemeLabel} numberOfLines={2}>
-                    {label}
-                  </Text>
-                  <Text style={styles.schemeSub} numberOfLines={2}>
-                    {sub}
-                  </Text>
+                  <Text style={styles.schemeLabel}>{label}</Text>
+                  <Text style={styles.schemeSub}>{sub}</Text>
                 </View>
                 <View style={[styles.radio, on && { borderColor: colors.brand }]}>{on && <View style={styles.radioDot} />}</View>
               </View>
@@ -342,6 +336,19 @@ export default function Settings() {
   );
 }
 
+const SCHEMES: { key: SchemePref; label: string; sub: string }[] = [
+  { key: 'colorful', label: 'Colorful', sub: 'Bright and playful' },
+  { key: 'mono', label: 'Black & white', sub: 'Just the basics' },
+  { key: 'dark', label: 'Dark', sub: 'Easy on the eyes at night' },
+  { key: 'auto', label: 'Automatic', sub: 'Dark when your device is' },
+];
+/** Preview colors for each scheme, always shown as they really look. */
+const MINI: Record<Scheme, { bg: string; head: string; bar: string }> = {
+  colorful: { bg: '#F4F5FA', head: '#3B2FD9', bar: '#B067F0' },
+  mono: { bg: '#F5F5F5', head: '#111111', bar: '#5C5C5C' },
+  dark: { bg: '#121318', head: '#1B1640', bar: '#8B7CFF' },
+};
+
 const styles = StyleSheet.create({
   backRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 6, marginBottom: 4 },
   backText: { fontSize: 16, fontWeight: '700', color: colors.brand },
@@ -355,14 +362,14 @@ const styles = StyleSheet.create({
   stat: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 4 },
   link: { color: colors.brand, fontWeight: '700', fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
-  schemes: { flexDirection: 'row', gap: 8 },
-  scheme: { flex: 1, backgroundColor: colors.card, borderRadius: 18, padding: 9, borderWidth: 2, borderColor: 'transparent' },
+  schemes: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  scheme: { width: '48%', flexGrow: 1, backgroundColor: colors.card, borderRadius: 18, padding: 10, borderWidth: 2, borderColor: 'transparent' },
   preview: { borderRadius: 10, overflow: 'hidden', height: 64 },
   previewHead: { height: 26, justifyContent: 'center', paddingHorizontal: 8 },
   previewBar: { height: 7, borderRadius: 4, opacity: 0.9 },
-  previewDots: { flexDirection: 'row', gap: 3, padding: 8 },
+  previewDots: { flexDirection: 'row', gap: 4, padding: 8 },
   previewDot: { width: 11, height: 11, borderRadius: 6 },
-  schemeLabel: { fontSize: 13, fontWeight: '800', color: colors.ink },
+  schemeLabel: { fontSize: 14, fontWeight: '800', color: colors.ink },
   schemeSub: { fontSize: 11, color: colors.sub, marginTop: 1 },
   radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.brand },

@@ -1,12 +1,12 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Appearance, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SignIn } from '../components/SignIn';
 import { useStore } from '../lib/store';
 import { startSync, useAuth, useSync } from '../lib/sync';
-import { colors } from '../lib/theme';
+import { colors, isDark, reloadApp, schemePref } from '../lib/theme';
 
 export default function RootLayout() {
   const storeReady = useStore((s) => s.hydrated);
@@ -15,6 +15,23 @@ export default function RootLayout() {
   const synced = useSync((s) => s.ready);
   const hydrated = storeReady && authReady;
 
+  // On Automatic, restart in the other scheme when the device switches between light and dark.
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.body.style.backgroundColor = colors.bg;
+      document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+    }
+    if (schemePref !== 'auto') return;
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      const onChange = () => mq.matches !== isDark && void reloadApp();
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    const sub = Appearance.addChangeListener(({ colorScheme }) => (colorScheme === 'dark') !== isDark && void reloadApp());
+    return () => sub.remove();
+  }, []);
+
   // Signed in: download the latest budget, then keep this device and the account in step.
   useEffect(() => {
     if (hydrated && token) void startSync();
@@ -22,7 +39,7 @@ export default function RootLayout() {
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       {hydrated && !token ? (
         <SignIn />
       ) : !hydrated || !synced ? (

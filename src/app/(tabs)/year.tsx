@@ -121,7 +121,7 @@ function InOutBars({ months, picked, onPick }: { months: YearMonth[]; picked: nu
             })}
             {leftPts.length > 1 && <Path d={line} stroke={LEFT} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />}
             {leftPts.map(({ i, m: mo }) => (
-              <Circle key={mo.key} cx={cx(i)} cy={y(mo.leftOver)} r={i === picked ? 5 : 3.5} fill="#fff" stroke={mo.leftOver < 0 ? colors.bad : LEFT} strokeWidth={2.5} />
+              <Circle key={mo.key} cx={cx(i)} cy={y(mo.leftOver)} r={i === picked ? 5 : 3.5} fill={colors.card} stroke={mo.leftOver < 0 ? colors.bad : LEFT} strokeWidth={2.5} />
             ))}
           </Svg>
         )}
@@ -201,7 +201,7 @@ function NetLine({ months }: { months: YearMonth[] }) {
             {area ? <Path d={area} fill="url(#yr-net)" /> : null}
             {pts.length > 1 && <Path d={line} stroke={NET} strokeWidth={2.5} fill="none" strokeLinejoin="round" />}
             {pts.map((p) => (
-              <Circle key={p.i} cx={x(p.i)} cy={y(p.v)} r={3.5} fill="#fff" stroke={NET} strokeWidth={2} />
+              <Circle key={p.i} cx={x(p.i)} cy={y(p.v)} r={3.5} fill={colors.card} stroke={NET} strokeWidth={2} />
             ))}
           </Svg>
         )}

@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     borderRadius: 31,
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: scheme === 'mono' ? '0px 8px 18px rgba(0, 0, 0, 0.3)' : scheme === 'slate' ? '0px 8px 18px rgba(31, 42, 56, 0.32)' : '0px 8px 18px rgba(91, 76, 240, 0.38)',
+    boxShadow: scheme === 'mono' ? '0px 8px 18px rgba(0, 0, 0, 0.3)' : scheme === 'dark' ? '0px 8px 18px rgba(139, 124, 255, 0.35)' : '0px 8px 18px rgba(91, 76, 240, 0.38)',
   },
   plusText: { color: '#fff', fontSize: 34, fontWeight: '400', marginTop: -3 },
 });

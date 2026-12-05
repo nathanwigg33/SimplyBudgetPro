@@ -91,7 +91,7 @@ export function WorthChart({ snapshots, current }: { snapshots: WorthSnapshot[];
             {lo < 0 && hi > 0 && <Line x1={0} x2={w} y1={y(0)} y2={y(0)} stroke={colors.line} strokeWidth={1} strokeDasharray="4 4" />}
             <Path d={area} fill="url(#nwFill)" />
             <Path d={line} stroke={stroke} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-            <Circle cx={x(pts[pts.length - 1].date)} cy={y(pts[pts.length - 1].v)} r={4.5} fill={stroke} stroke="#fff" strokeWidth={2} />
+            <Circle cx={x(pts[pts.length - 1].date)} cy={y(pts[pts.length - 1].v)} r={4.5} fill={stroke} stroke={colors.card} strokeWidth={2} />
           </Svg>
         ) : (
           <View style={styles.empty}>

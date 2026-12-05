@@ -1,49 +1,41 @@
+import { Appearance } from 'react-native';
 import { AccountKind, CategoryType } from './types';
 
 /**
- * Color schemes. Colorful is the original look; Slate is a calm, neutral version of it.
+ * Color schemes. Colorful is the original look; Black & white and Dark are versions of it.
  * Every color in the app is written in its Colorful value and passed through tc(), which
- * swaps it for its Slate partner when that scheme is on.
+ * swaps it for its partner in the scheme that's on.
  */
-export type Scheme = 'colorful' | 'slate' | 'mono';
+export type Scheme = 'colorful' | 'mono' | 'dark';
+/** What the person picked; 'auto' follows the device's light/dark setting (Colorful by day, Dark at night). */
+export type SchemePref = Scheme | 'auto';
 export const SCHEME_KEY = 'simplybudgetpro-scheme';
 
-function readScheme(): Scheme {
+function readPref(): SchemePref {
   try {
     // Read synchronously so every screen's styles are built with the right colors.
     // (Web uses localStorage; on a phone build this needs a synchronous store such as expo-sqlite's.)
     const v = globalThis.localStorage?.getItem(SCHEME_KEY);
-    if (v === 'mono') return 'mono';
-    return v === 'slate' || v === 'stone' ? 'slate' : 'colorful'; // 'stone' was the first neutral scheme
+    return v === 'mono' || v === 'dark' || v === 'auto' ? v : 'colorful'; // retired schemes fall back to Colorful
   } catch {
     return 'colorful';
   }
 }
 
-export const scheme: Scheme = readScheme();
+/** Is the phone or computer itself in dark mode? */
+export function systemIsDark(): boolean {
+  try {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') return window.matchMedia('(prefers-color-scheme: dark)').matches;
+    return Appearance.getColorScheme() === 'dark';
+  } catch {
+    return false;
+  }
+}
 
-/** Colorful color → its Cool slate partner. */
-const SLATE: Record<string, string> = {
-  // Base
-  '#F4F5FA': '#F3F5F8', '#14152B': '#1E2733', '#6B6F86': '#66707D', '#A3A7BC': '#A2AAB5',
-  '#ECEDF4': '#E6EAF0', '#EEF0F6': '#ECEFF3', '#5B4CF0': '#3B5B7E', '#8A5CF6': '#557497',
-  '#3B2FD9': '#1F2A38', '#7B4DF2': '#243142', '#B067F0': '#2E3D52',
-  '#16A36A': '#3F8A68', '#E3F7EE': '#E5F1EB', '#E8930C': '#C08A3A', '#FFF3DD': '#F7EFE2',
-  '#E5484D': '#C0525A', '#FDE8E9': '#F7E6E7',
-  // Category types
-  '#F2711C': '#6E8FB0', '#FEEFE3': '#E9EFF5', '#0EA5E9': '#4E9AA6', '#E1F3FC': '#E3F0F2',
-  '#E5487F': '#9A7FA6', '#FDE7EF': '#F0EBF3', '#7C5A3C': '#6B7480', '#F4ECE4': '#ECEEF1',
-  '#0F9D8F': '#4C8C80', '#DFF5F2': '#E3EFEC', '#ECEAFE': '#E8EDF3',
-  // Accents, rings, charts and summaries
-  '#D9CCFF': '#C9D6E6', '#CFC2FF': '#BFCDDE', '#FFB4B4': '#E8B3B7', '#C9CBE0': '#C7CED8',
-  '#C2410C': '#A0615A', '#FFF1E6': '#F1F3F6', '#FFF8E6': '#F6F4EE',
-  '#0B9466': '#2F7357', '#1FBF7F': '#46906F', '#C9303A': '#A6434B', '#F0606A': '#C56169',
-  '#D7FBE8': '#D9EDE3', '#DB2777': '#8E6E9A', '#3CC48A': '#6FAA8C', '#B9BDD0': '#BFC6D0',
-  '#D5D8E5': '#D1D7E0', '#E8F7EF': '#E6F1EB', '#EFEDFF': '#E9EEF4', '#F1F0FF': '#ECF0F5',
-  '#F5B83D': '#D1AE6A', '#F6F5FF': '#F1F4F8', '#FEF0E6': '#EDF1F5', '#FFE0E0': '#F0DCDE',
-  '#F5A524': '#C2A15C', '#9F1239': '#8B5A63', '#A21CAF': '#7E6C93', '#B4532A': '#8F6A5C',
-  '#BE185D': '#946478',
-};
+export const schemePref: SchemePref = readPref();
+export const scheme: Scheme = schemePref === 'auto' ? (systemIsDark() ? 'dark' : 'colorful') : schemePref;
+export const isDark = scheme === 'dark';
+
 
 /** Colorful color → its Black & white partner (grays, with dark green/red kept for good and bad). */
 const MONO: Record<string, string> = {
@@ -68,7 +60,27 @@ const MONO: Record<string, string> = {
   '#BE185D': '#4A4A4A',
 };
 
-const MAPS: Record<Exclude<Scheme, 'colorful'>, Record<string, string>> = { slate: SLATE, mono: MONO };
+/** Colorful color → its Dark mode partner (dark grays, the purple accent and brighter chart colors). */
+const DARK: Record<string, string> = {
+  // Base
+  '#F4F5FA': '#121318', '#FFFFFF': '#1C1D24', '#14152B': '#F2F2F7', '#6B6F86': '#A0A3B5', '#A3A7BC': '#6C7085',
+  '#ECEDF4': '#2A2C36', '#EEF0F6': '#2A2C36', '#5B4CF0': '#8B7CFF', '#8A5CF6': '#A68BFF',
+  '#3B2FD9': '#1B1640', '#7B4DF2': '#271E5C', '#B067F0': '#35256F',
+  '#16A36A': '#3DD68C', '#E3F7EE': '#173A2B', '#E8930C': '#F5B33D', '#FFF3DD': '#3A2E17',
+  '#E5484D': '#FF6B70', '#FDE8E9': '#3D1E22',
+  // Category types
+  '#F2711C': '#FF8A47', '#FEEFE3': '#3A2619', '#0EA5E9': '#38BDF8', '#E1F3FC': '#15303D',
+  '#E5487F': '#FF6FA0', '#FDE7EF': '#3B1D29', '#7C5A3C': '#B98A63', '#F4ECE4': '#33281F',
+  '#0F9D8F': '#2DD4BF', '#DFF5F2': '#123532', '#ECEAFE': '#2A2650',
+  // Accents, rings, charts and summaries
+  '#C9CBE0': '#4A4D5C', '#C2410C': '#F97342', '#FFF1E6': '#2E241C', '#FFF8E6': '#2E2A1C',
+  '#0B9466': '#0E7A55', '#1FBF7F': '#159A66', '#DB2777': '#F0569B', '#3CC48A': '#2FB37A',
+  '#B9BDD0': '#4A4D5C', '#D5D8E5': '#3A3D4A', '#E8F7EF': '#173A2B', '#EFEDFF': '#2A2650',
+  '#F1F0FF': '#262340', '#F6F5FF': '#24223A', '#FEF0E6': '#3A2619', '#FFE0E0': '#3D2224',
+  '#9F1239': '#F43F5E', '#A21CAF': '#D946EF', '#B4532A': '#F07A4A', '#BE185D': '#EC4899',
+};
+
+const MAPS: Record<Exclude<Scheme, 'colorful'>, Record<string, string>> = { mono: MONO, dark: DARK };
 
 /** A color in the current scheme (pass the Colorful value). */
 export function tc(hex: string): string {
@@ -76,10 +88,8 @@ export function tc(hex: string): string {
 }
 
 /** Remember a scheme on this device and restart the app in it. */
-export async function applyScheme(next: Scheme) {
-  try {
-    globalThis.localStorage?.setItem(SCHEME_KEY, next);
-  } catch {}
+/** Restart the app (used when the scheme changes, or the device flips light/dark while on Automatic). */
+export async function reloadApp() {
   if (typeof window !== 'undefined' && window.location) window.location.reload();
   else {
     const { reloadAppAsync } = await import('expo');
@@ -87,11 +97,18 @@ export async function applyScheme(next: Scheme) {
   }
 }
 
+export async function applyScheme(next: SchemePref) {
+  try {
+    globalThis.localStorage?.setItem(SCHEME_KEY, next);
+  } catch {}
+  await reloadApp();
+}
+
 /** Swatches for the picker in Settings (always shown in their own colors). */
 export const schemePreview: Record<Scheme, string[]> = {
   colorful: ['#5B4CF0', '#16A36A', '#F2711C', '#0EA5E9', '#E5487F'],
-  slate: ['#243142', '#3B5B7E', '#3F8A68', '#6E8FB0', '#4E9AA6'],
   mono: ['#111111', '#5C5C5C', '#8C8C8C', '#2F7D55', '#B3403F'],
+  dark: ['#8B7CFF', '#3DD68C', '#FF8A47', '#38BDF8', '#FF6FA0'],
 };
 
 const raw = {
@@ -114,6 +131,10 @@ const raw = {
   bad: '#E5484D',
   badBg: '#FDE8E9',
 };
+/** Text on a filled button or chip in `bg` (light colors in dark mode need dark text). */
+export function textOn(bg: string) {
+  return isDark && (bg === colors.ink || bg === colors.card) ? '#121318' : '#fff';
+}
 export const colors = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, tc(v)])) as typeof raw;
 
 const rawTypeMeta: Record<
@@ -138,7 +159,7 @@ export const typeOrder: CategoryType[] = ['income', 'fixed', 'variable', 'saving
 export const radius = { sm: 12, md: 18, lg: 26 };
 
 export const shadow = {
-  boxShadow: scheme === 'mono' ? '0px 6px 20px rgba(0, 0, 0, 0.06)' : scheme === 'slate' ? '0px 6px 20px rgba(30, 39, 51, 0.07)' : '0px 6px 20px rgba(26, 24, 80, 0.07)',
+  boxShadow: scheme === 'dark' ? '0px 6px 20px rgba(0, 0, 0, 0.35)' : scheme === 'mono' ? '0px 6px 20px rgba(0, 0, 0, 0.06)' : '0px 6px 20px rgba(26, 24, 80, 0.07)',
 } as const;
 
 export const accountKinds: { k: AccountKind; label: string; emoji: string }[] = [

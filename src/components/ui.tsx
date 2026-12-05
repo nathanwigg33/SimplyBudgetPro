@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import React from 'react';
 import { Alert, Platform, Pressable, PressableProps, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
-import { colors, radius, shadow, tc } from '../lib/theme';
+import { colors, radius, shadow, tc, textOn } from '../lib/theme';
 
 export function tap(kind: 'light' | 'success' = 'light') {
   if (Platform.OS === 'web') return;
@@ -127,7 +127,7 @@ export function EmojiBadge({ emoji, tint, size = 40 }: { emoji: string; tint: st
 export function Chip({ label, active, onPress, color = colors.brand }: { label: string; active?: boolean; onPress: () => void; color?: string }) {
   return (
     <Tap onPress={onPress} style={[styles.chip, active && { backgroundColor: color, borderColor: color }]}>
-      <Text style={[styles.chipText, active && { color: '#fff' }]} numberOfLines={1}>
+      <Text style={[styles.chipText, active && { color: textOn(color) }]} numberOfLines={1}>
         {label}
       </Text>
     </Tap>
