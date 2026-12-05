@@ -18,7 +18,10 @@ export default function RootLayout() {
   // On Automatic, restart in the other scheme when the device switches between light and dark.
   useEffect(() => {
     if (typeof document !== 'undefined') {
+      // Page edges (behind the bottom bar and the phone's home strip) and the browser's bar color.
+      document.documentElement.style.backgroundColor = colors.bg;
       document.body.style.backgroundColor = colors.bg;
+      document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute('content', isDark ? colors.bg : '#F4F5FA'));
       document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
     }
     if (schemePref !== 'auto') return;

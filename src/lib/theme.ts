@@ -60,23 +60,24 @@ const MONO: Record<string, string> = {
   '#BE185D': '#4A4A4A',
 };
 
-/** Colorful color → its Dark mode partner (dark grays, the purple accent and brighter chart colors). */
+/** Colorful color → its Dark mode partner (near-black, a dark teal header and accent, brighter chart colors). */
 const DARK: Record<string, string> = {
-  // Base
-  '#F4F5FA': '#121318', '#FFFFFF': '#1C1D24', '#14152B': '#F2F2F7', '#6B6F86': '#A0A3B5', '#A3A7BC': '#6C7085',
-  '#ECEDF4': '#2A2C36', '#EEF0F6': '#2A2C36', '#5B4CF0': '#8B7CFF', '#8A5CF6': '#A68BFF',
-  '#3B2FD9': '#1B1640', '#7B4DF2': '#271E5C', '#B067F0': '#35256F',
-  '#16A36A': '#3DD68C', '#E3F7EE': '#173A2B', '#E8930C': '#F5B33D', '#FFF3DD': '#3A2E17',
+  // Base: near-black with a hint of teal, dark teal header, teal accent
+  '#F4F5FA': '#111416', '#FFFFFF': '#1A1F21', '#14152B': '#EEF4F4', '#6B6F86': '#9AA8AB', '#A3A7BC': '#65767A',
+  '#ECEDF4': '#263033', '#EEF0F6': '#263033', '#5B4CF0': '#12A594', '#8A5CF6': '#2DD4BF',
+  '#3B2FD9': '#0E2A2E', '#7B4DF2': '#113539', '#B067F0': '#134047',
+  '#16A36A': '#3DD68C', '#E3F7EE': '#16382A', '#E8930C': '#F5B33D', '#FFF3DD': '#3A2E17',
   '#E5484D': '#FF6B70', '#FDE8E9': '#3D1E22',
   // Category types
   '#F2711C': '#FF8A47', '#FEEFE3': '#3A2619', '#0EA5E9': '#38BDF8', '#E1F3FC': '#15303D',
-  '#E5487F': '#FF6FA0', '#FDE7EF': '#3B1D29', '#7C5A3C': '#B98A63', '#F4ECE4': '#33281F',
-  '#0F9D8F': '#2DD4BF', '#DFF5F2': '#123532', '#ECEAFE': '#2A2650',
+  '#E5487F': '#FF6FA0', '#FDE7EF': '#3B1D29', '#7C5A3C': '#C79A6E', '#F4ECE4': '#33281F',
+  '#0F9D8F': '#A78BFA', '#DFF5F2': '#2A2445', '#ECEAFE': '#153537',
   // Accents, rings, charts and summaries
-  '#C9CBE0': '#4A4D5C', '#C2410C': '#F97342', '#FFF1E6': '#2E241C', '#FFF8E6': '#2E2A1C',
+  '#D9CCFF': '#99F6E4', '#CFC2FF': '#99F6E4', '#C9CBE0': '#3F4D50', '#C2410C': '#F97342',
+  '#FFF1E6': '#2E241C', '#FFF8E6': '#2E2A1C',
   '#0B9466': '#0E7A55', '#1FBF7F': '#159A66', '#DB2777': '#F0569B', '#3CC48A': '#2FB37A',
-  '#B9BDD0': '#4A4D5C', '#D5D8E5': '#3A3D4A', '#E8F7EF': '#173A2B', '#EFEDFF': '#2A2650',
-  '#F1F0FF': '#262340', '#F6F5FF': '#24223A', '#FEF0E6': '#3A2619', '#FFE0E0': '#3D2224',
+  '#B9BDD0': '#3F4D50', '#D5D8E5': '#34403F', '#E8F7EF': '#16382A', '#EFEDFF': '#153537',
+  '#F1F0FF': '#152F31', '#F6F5FF': '#142B2D', '#FEF0E6': '#3A2619', '#FFE0E0': '#3D2224',
   '#9F1239': '#F43F5E', '#A21CAF': '#D946EF', '#B4532A': '#F07A4A', '#BE185D': '#EC4899',
 };
 
@@ -108,7 +109,7 @@ export async function applyScheme(next: SchemePref) {
 export const schemePreview: Record<Scheme, string[]> = {
   colorful: ['#5B4CF0', '#16A36A', '#F2711C', '#0EA5E9', '#E5487F'],
   mono: ['#111111', '#5C5C5C', '#8C8C8C', '#2F7D55', '#B3403F'],
-  dark: ['#8B7CFF', '#3DD68C', '#FF8A47', '#38BDF8', '#FF6FA0'],
+  dark: ['#2DD4BF', '#3DD68C', '#FF8A47', '#38BDF8', '#FF6FA0'],
 };
 
 const raw = {

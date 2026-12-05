@@ -346,7 +346,7 @@ const SCHEMES: { key: SchemePref; label: string; sub: string }[] = [
 const MINI: Record<Scheme, { bg: string; head: string; bar: string }> = {
   colorful: { bg: '#F4F5FA', head: '#3B2FD9', bar: '#B067F0' },
   mono: { bg: '#F5F5F5', head: '#111111', bar: '#5C5C5C' },
-  dark: { bg: '#121318', head: '#1B1640', bar: '#8B7CFF' },
+  dark: { bg: '#111416', head: '#0E2A2E', bar: '#2DD4BF' },
 };
 
 const styles = StyleSheet.create({

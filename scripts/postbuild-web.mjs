@@ -20,6 +20,12 @@ if (!html.includes('apple-touch-icon')) {
     '<style id="expo-reset">',
     '<style id="expo-reset">\n      body { background:#F4F5FA; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }',
   );
+  // Dark mode from the very first frame: paint the page edges before the app loads, so
+  // there's no white flash or white strip under the bottom bar.
+  html = html.replace(
+    '</head>',
+    `<script>(function(){try{var v=localStorage.getItem('simplybudgetpro-scheme');var d=v==='dark'||(v==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);if(d){var c='#111416';document.documentElement.style.background=c;document.documentElement.style.colorScheme='dark';document.addEventListener('DOMContentLoaded',function(){document.body.style.background=c;});var m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].setAttribute('content',c);}}catch(e){}})();</script>\n  </head>`,
+  );
   // A visible "Loading" message (replaced as soon as the app starts) and, if the
   // app ever fails to start, the error printed on screen instead of a blank page.
   html = html.replace(
