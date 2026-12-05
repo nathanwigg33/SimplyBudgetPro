@@ -100,7 +100,7 @@ export default function Settings() {
         {(
           [
             ['colorful', 'Colorful', 'Bright and playful', '#F4F5FA', '#3B2FD9', '#B067F0'],
-            ['stone', 'Warm stone', 'Calm and simple', '#F7F5F2', '#2E2B28', '#48423C'],
+            ['slate', 'Cool slate', 'Clean and simple', '#F3F5F8', '#1F2A38', '#3B5B7E'],
           ] as [Scheme, string, string, string, string, string][]
         ).map(([key, label, sub, bg, h1, h2]) => {
           const on = scheme === key;
