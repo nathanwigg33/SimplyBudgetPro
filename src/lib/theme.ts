@@ -5,7 +5,7 @@ import { AccountKind, CategoryType } from './types';
  * Every color in the app is written in its Colorful value and passed through tc(), which
  * swaps it for its Slate partner when that scheme is on.
  */
-export type Scheme = 'colorful' | 'slate';
+export type Scheme = 'colorful' | 'slate' | 'mono';
 export const SCHEME_KEY = 'simplybudgetpro-scheme';
 
 function readScheme(): Scheme {
@@ -13,6 +13,7 @@ function readScheme(): Scheme {
     // Read synchronously so every screen's styles are built with the right colors.
     // (Web uses localStorage; on a phone build this needs a synchronous store such as expo-sqlite's.)
     const v = globalThis.localStorage?.getItem(SCHEME_KEY);
+    if (v === 'mono') return 'mono';
     return v === 'slate' || v === 'stone' ? 'slate' : 'colorful'; // 'stone' was the first neutral scheme
   } catch {
     return 'colorful';
@@ -44,9 +45,34 @@ const SLATE: Record<string, string> = {
   '#BE185D': '#946478',
 };
 
+/** Colorful color → its Black & white partner (grays, with dark green/red kept for good and bad). */
+const MONO: Record<string, string> = {
+  // Base
+  '#F4F5FA': '#F5F5F5', '#14152B': '#111111', '#6B6F86': '#6B6B6B', '#A3A7BC': '#A6A6A6',
+  '#ECEDF4': '#EAEAEA', '#EEF0F6': '#EDEDED', '#5B4CF0': '#111111', '#8A5CF6': '#444444',
+  '#3B2FD9': '#0E0E0E', '#7B4DF2': '#161616', '#B067F0': '#262626',
+  '#16A36A': '#2F7D55', '#E3F7EE': '#E6F0EA', '#E8930C': '#8A6A2E', '#FFF3DD': '#F3EFE6',
+  '#E5484D': '#B3403F', '#FDE8E9': '#F5E4E3',
+  // Category types
+  '#F2711C': '#5C5C5C', '#FEEFE3': '#EFEFEF', '#0EA5E9': '#8C8C8C', '#E1F3FC': '#F0F0F0',
+  '#E5487F': '#757575', '#FDE7EF': '#EFEFEF', '#7C5A3C': '#3D3D3D', '#F4ECE4': '#ECECEC',
+  '#0F9D8F': '#A0A0A0', '#DFF5F2': '#F0F0F0', '#ECEAFE': '#EDEDED',
+  // Accents, rings, charts and summaries
+  '#D9CCFF': '#D6D6D6', '#CFC2FF': '#CCCCCC', '#FFB4B4': '#E0B4B3', '#C9CBE0': '#C8C8C8',
+  '#C2410C': '#4A4A4A', '#FFF1E6': '#F2F2F2', '#FFF8E6': '#F5F5F2',
+  '#0B9466': '#2C6E4D', '#1FBF7F': '#3A805C', '#C9303A': '#8E2F2E', '#F0606A': '#B3403F',
+  '#D7FBE8': '#DCE9E1', '#DB2777': '#4F4F4F', '#3CC48A': '#5E9C79', '#B9BDD0': '#C4C4C4',
+  '#D5D8E5': '#D2D2D2', '#E8F7EF': '#E9F1EC', '#EFEDFF': '#EEEEEE', '#F1F0FF': '#F0F0F0',
+  '#F5B83D': '#A89060', '#F6F5FF': '#F4F4F4', '#FEF0E6': '#F0F0F0', '#FFE0E0': '#EBDADA',
+  '#F5A524': '#7A7A7A', '#9F1239': '#2A2A2A', '#A21CAF': '#5A5A5A', '#B4532A': '#7A7A7A',
+  '#BE185D': '#4A4A4A',
+};
+
+const MAPS: Record<Exclude<Scheme, 'colorful'>, Record<string, string>> = { slate: SLATE, mono: MONO };
+
 /** A color in the current scheme (pass the Colorful value). */
 export function tc(hex: string): string {
-  return scheme === 'slate' ? (SLATE[hex.toUpperCase()] ?? hex) : hex;
+  return scheme === 'colorful' ? hex : (MAPS[scheme][hex.toUpperCase()] ?? hex);
 }
 
 /** Remember a scheme on this device and restart the app in it. */
@@ -65,6 +91,7 @@ export async function applyScheme(next: Scheme) {
 export const schemePreview: Record<Scheme, string[]> = {
   colorful: ['#5B4CF0', '#16A36A', '#F2711C', '#0EA5E9', '#E5487F'],
   slate: ['#243142', '#3B5B7E', '#3F8A68', '#6E8FB0', '#4E9AA6'],
+  mono: ['#111111', '#5C5C5C', '#8C8C8C', '#2F7D55', '#B3403F'],
 };
 
 const raw = {
@@ -111,7 +138,7 @@ export const typeOrder: CategoryType[] = ['income', 'fixed', 'variable', 'saving
 export const radius = { sm: 12, md: 18, lg: 26 };
 
 export const shadow = {
-  boxShadow: scheme === 'slate' ? '0px 6px 20px rgba(30, 39, 51, 0.07)' : '0px 6px 20px rgba(26, 24, 80, 0.07)',
+  boxShadow: scheme === 'mono' ? '0px 6px 20px rgba(0, 0, 0, 0.06)' : scheme === 'slate' ? '0px 6px 20px rgba(30, 39, 51, 0.07)' : '0px 6px 20px rgba(26, 24, 80, 0.07)',
 } as const;
 
 export const accountKinds: { k: AccountKind; label: string; emoji: string }[] = [

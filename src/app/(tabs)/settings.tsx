@@ -101,6 +101,7 @@ export default function Settings() {
           [
             ['colorful', 'Colorful', 'Bright and playful', '#F4F5FA', '#3B2FD9', '#B067F0'],
             ['slate', 'Cool slate', 'Clean and simple', '#F3F5F8', '#1F2A38', '#3B5B7E'],
+            ['mono', 'Black & white', 'Just the basics', '#F5F5F5', '#111111', '#5C5C5C'],
           ] as [Scheme, string, string, string, string, string][]
         ).map(([key, label, sub, bg, h1, h2]) => {
           const on = scheme === key;
@@ -124,10 +125,14 @@ export default function Settings() {
                   ))}
                 </View>
               </View>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, gap: 4 }}>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.schemeLabel}>{label}</Text>
-                  <Text style={styles.small}>{sub}</Text>
+                  <Text style={styles.schemeLabel} numberOfLines={2}>
+                    {label}
+                  </Text>
+                  <Text style={styles.schemeSub} numberOfLines={2}>
+                    {sub}
+                  </Text>
                 </View>
                 <View style={[styles.radio, on && { borderColor: colors.brand }]}>{on && <View style={styles.radioDot} />}</View>
               </View>
@@ -350,16 +355,17 @@ const styles = StyleSheet.create({
   stat: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 4 },
   link: { color: colors.brand, fontWeight: '700', fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
-  schemes: { flexDirection: 'row', gap: 12 },
-  scheme: { flex: 1, backgroundColor: colors.card, borderRadius: 20, padding: 12, borderWidth: 2, borderColor: 'transparent' },
-  preview: { borderRadius: 12, overflow: 'hidden', height: 74 },
-  previewHead: { height: 30, justifyContent: 'center', paddingHorizontal: 10 },
+  schemes: { flexDirection: 'row', gap: 8 },
+  scheme: { flex: 1, backgroundColor: colors.card, borderRadius: 18, padding: 9, borderWidth: 2, borderColor: 'transparent' },
+  preview: { borderRadius: 10, overflow: 'hidden', height: 64 },
+  previewHead: { height: 26, justifyContent: 'center', paddingHorizontal: 8 },
   previewBar: { height: 7, borderRadius: 4, opacity: 0.9 },
-  previewDots: { flexDirection: 'row', gap: 5, padding: 10 },
-  previewDot: { width: 14, height: 14, borderRadius: 7 },
-  schemeLabel: { fontSize: 15, fontWeight: '800', color: colors.ink },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: colors.brand },
+  previewDots: { flexDirection: 'row', gap: 3, padding: 8 },
+  previewDot: { width: 11, height: 11, borderRadius: 6 },
+  schemeLabel: { fontSize: 13, fontWeight: '800', color: colors.ink },
+  schemeSub: { fontSize: 11, color: colors.sub, marginTop: 1 },
+  radio: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.brand },
   divider: { borderTopWidth: 1, borderTopColor: colors.line },
   rowTitle: { fontSize: 15, fontWeight: '600', color: colors.ink },
   rowSub: { fontSize: 12, color: colors.sub, marginTop: 2 },
