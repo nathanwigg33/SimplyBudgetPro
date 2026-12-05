@@ -8,7 +8,7 @@ import { TransferList } from '../components/TransferList';
 import { assetGroups, debtGroups, groupMeta, isDebt, itemValue, retirementKinds } from '../lib/networth';
 import { uid } from '../lib/format';
 import { useStore } from '../lib/store';
-import { colors } from '../lib/theme';
+import { colors, tc } from '../lib/theme';
 import { RetirementKind, WorthGroup } from '../lib/types';
 
 const NAME_HINTS: Partial<Record<WorthGroup, string>> = {
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginTop: 22 },
   switchText: { fontSize: 16, fontWeight: '600', color: colors.ink },
   contribCard: { backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 14 },
-  payBtn: { backgroundColor: '#ECEAFE', borderRadius: 16, height: 52, alignItems: 'center', justifyContent: 'center', marginTop: 22 },
+  payBtn: { backgroundColor: tc('#ECEAFE'), borderRadius: 16, height: 52, alignItems: 'center', justifyContent: 'center', marginTop: 22 },
   payText: { fontSize: 16, fontWeight: '700', color: colors.brand },
   help: { fontSize: 13, color: colors.sub, marginTop: 4, marginHorizontal: 4, lineHeight: 18 },
   input: { backgroundColor: colors.card, borderRadius: 16, height: 52, paddingHorizontal: 16, fontSize: 17, color: colors.ink, outlineStyle: 'none' } as any,

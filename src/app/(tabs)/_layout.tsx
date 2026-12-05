@@ -9,7 +9,7 @@ import { Icon } from '../../components/Icon';
 import { Tap } from '../../components/ui';
 import { DESTINATIONS, MAX_FAVORITES } from '../../lib/nav';
 import { useStore } from '../../lib/store';
-import { colors } from '../../lib/theme';
+import { colors, scheme } from '../../lib/theme';
 
 /** The bar: your favorite tabs around the + button, then More (every tab, and where you edit the bar). */
 function TabBar({ state, navigateToTab }: BottomTabBarProps) {
@@ -88,7 +88,7 @@ const styles = StyleSheet.create({
     borderRadius: 31,
     alignItems: 'center',
     justifyContent: 'center',
-    boxShadow: '0px 8px 18px rgba(91, 76, 240, 0.38)',
+    boxShadow: scheme === 'stone' ? '0px 8px 18px rgba(43, 34, 26, 0.3)' : '0px 8px 18px rgba(91, 76, 240, 0.38)',
   },
   plusText: { color: '#fff', fontSize: 34, fontWeight: '400', marginTop: -3 },
 });

@@ -6,7 +6,7 @@ import { DueList, RecurringRow } from '../components/RecurringBits';
 import { Tap } from '../components/ui';
 import { money } from '../lib/format';
 import { useStore } from '../lib/store';
-import { colors } from '../lib/theme';
+import { colors, tc } from '../lib/theme';
 import { Recurring } from '../lib/types';
 
 /** Roughly what it adds up to in a month, for the summary at the top. */
@@ -105,7 +105,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 13, fontWeight: '700', color: colors.sub, marginTop: 24, marginBottom: 8, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.6 },
   card: { backgroundColor: colors.card, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 2 },
   none: { fontSize: 14, color: colors.faint, marginLeft: 4 },
-  add: { marginTop: 10, height: 46, borderRadius: 14, backgroundColor: '#ECEAFE', alignItems: 'center', justifyContent: 'center' },
+  add: { marginTop: 10, height: 46, borderRadius: 14, backgroundColor: tc('#ECEAFE'), alignItems: 'center', justifyContent: 'center' },
   addText: { fontSize: 15, fontWeight: '700', color: colors.brand },
   foot: { fontSize: 12, color: colors.faint, marginTop: 24, lineHeight: 17, textAlign: 'center' },
 });

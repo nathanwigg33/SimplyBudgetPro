@@ -8,7 +8,7 @@ import { money, toISO } from '../../lib/format';
 import { groupLabel, LimitGroup, limitFor, limitGroup } from '../../lib/limits';
 import { itemValue, projectRetirement, retirementKinds } from '../../lib/networth';
 import { matchThisYear, useStore } from '../../lib/store';
-import { colors } from '../../lib/theme';
+import { colors, tc } from '../../lib/theme';
 import { Freq } from '../../lib/types';
 
 const PER_MONTH: Record<Freq, number> = { monthly: 1, twiceMonthly: 2, biweekly: 26 / 12, weekly: 52 / 12, yearly: 1 / 12 };
@@ -208,7 +208,7 @@ export default function RetirementTab() {
                   <Text style={styles.mid}>{money(r.value)}</Text>
                   <Icon name="chevron" size={16} color={colors.faint} />
                 </Tap>
-                <Tap onPress={() => router.push({ pathname: '/contrib', params: { key: `item:${r.a.id}` } })} style={[styles.contrib, !r.contrib && { backgroundColor: '#ECEAFE' }]}>
+                <Tap onPress={() => router.push({ pathname: '/contrib', params: { key: `item:${r.a.id}` } })} style={[styles.contrib, !r.contrib && { backgroundColor: tc('#ECEAFE') }]}>
                   <Text style={[styles.contribText, !r.contrib && { color: colors.brand }]}>
                     {r.contrib
                       ? `🔁 ${money(r.contrib.amount)}${r.contrib.match ? ` + ${money(r.contrib.match)} match` : ''} each payday${r.contrib.auto ? '' : ' (asks first)'}`
@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
   planField: { flex: 1, backgroundColor: colors.bg, borderRadius: 14, padding: 10 },
   planLabel: { fontSize: 11, fontWeight: '700', color: colors.sub, textTransform: 'uppercase', letterSpacing: 0.4 },
   planInput: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 2, padding: 0, outlineStyle: 'none' } as any,
-  proj: { marginTop: 14, backgroundColor: '#ECEAFE', borderRadius: 16, padding: 14 },
+  proj: { marginTop: 14, backgroundColor: tc('#ECEAFE'), borderRadius: 16, padding: 14 },
   projLabel: { fontSize: 13, color: colors.brand, fontWeight: '700' },
   projBig: { fontSize: 30, fontWeight: '800', color: colors.ink, letterSpacing: -0.8, marginTop: 2 },
   projSub: { fontSize: 12, color: colors.sub, marginTop: 4, lineHeight: 17 },

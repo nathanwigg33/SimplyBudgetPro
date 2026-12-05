@@ -2,7 +2,7 @@ import * as Haptics from 'expo-haptics';
 import React from 'react';
 import { Alert, Platform, Pressable, PressableProps, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
-import { colors, radius, shadow } from '../lib/theme';
+import { colors, radius, shadow, tc } from '../lib/theme';
 
 export function tap(kind: 'light' | 'success' = 'light') {
   if (Platform.OS === 'web') return;
@@ -69,7 +69,7 @@ export function Ring({
   stroke = 14,
   track = 'rgba(255,255,255,0.18)',
   from = '#FFFFFF',
-  to = '#D9CCFF',
+  to = tc('#D9CCFF'),
   children,
 }: {
   pct: number;

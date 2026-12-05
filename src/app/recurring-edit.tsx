@@ -7,7 +7,7 @@ import { fromISO, money, toISO } from '../lib/format';
 import { groupMeta } from '../lib/networth';
 import { freqLabels, occurrences, splitAmount, splitProblem } from '../lib/recurring';
 import { useStore } from '../lib/store';
-import { accountKinds, colors } from '../lib/theme';
+import { accountKinds, colors, tc } from '../lib/theme';
 import { refKey } from '../lib/transfers';
 import { Freq, MoneyRef, SplitPart } from '../lib/types';
 
@@ -401,7 +401,7 @@ const styles = StyleSheet.create({
   choiceRow: { backgroundColor: colors.card, borderRadius: 16, padding: 14, borderWidth: 2, borderColor: 'transparent' },
   choiceOn: { borderColor: colors.brand },
   choiceTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  preview: { backgroundColor: '#ECEAFE', borderRadius: 16, padding: 14, marginTop: 22 },
+  preview: { backgroundColor: tc('#ECEAFE'), borderRadius: 16, padding: 14, marginTop: 22 },
   previewTitle: { fontSize: 13, fontWeight: '800', color: colors.brand, marginBottom: 4 },
   previewLine: { fontSize: 14, color: colors.ink, marginTop: 3 },
 });

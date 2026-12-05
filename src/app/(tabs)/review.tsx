@@ -8,10 +8,10 @@ import { Ring, Tap } from '../../components/ui';
 import { money, monthKey, monthLabel, shiftMonth, shortDate } from '../../lib/format';
 import { firstMonth, monthReview } from '../../lib/review';
 import { useStore } from '../../lib/store';
-import { colors, typeMeta } from '../../lib/theme';
+import { colors, tc, typeMeta } from '../../lib/theme';
 
 const SHOW_CATS = 6;
-const C = { worth: '#5B4CF0', debt: '#C2410C', saved: '#0EA5E9', retire: '#0F9D8F', spend: '#F2711C', pink: '#DB2777' };
+const C = { worth: tc('#5B4CF0'), debt: tc('#C2410C'), saved: tc('#0EA5E9'), retire: tc('#0F9D8F'), spend: tc('#F2711C'), pink: tc('#DB2777') };
 
 /** A small line of net worth through the month. */
 function Sparkline({ points, color, width = 300, height = 56 }: { points: number[]; color: string; width?: number; height?: number }) {
@@ -136,7 +136,7 @@ export default function ReviewTab() {
         ) : (
           <>
             {/* Summary */}
-            <LinearGradient colors={kept ? ['#0B9466', '#1FBF7F'] : ['#C9303A', '#F0606A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.summary}>
+            <LinearGradient colors={kept ? [tc('#0B9466'), tc('#1FBF7F')] : [tc('#C9303A'), tc('#F0606A')]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.summary}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.sumEyebrow}>{kept ? (s.isCurrent ? '🎉 Left over so far' : '🎉 You kept') : '⚠️ You overspent by'}</Text>
@@ -145,7 +145,7 @@ export default function ReviewTab() {
                   </Text>
                 </View>
                 {s.income > 0 && (
-                  <Ring pct={keptPct} size={84} stroke={9} track="rgba(255,255,255,0.22)" from="#FFFFFF" to="#D7FBE8">
+                  <Ring pct={keptPct} size={84} stroke={9} track="rgba(255,255,255,0.22)" from="#FFFFFF" to={tc('#D7FBE8')}>
                     <Text style={styles.ringPct}>{Math.round(keptPct * 100)}%</Text>
                     <Text style={styles.ringSub}>kept</Text>
                   </Ring>

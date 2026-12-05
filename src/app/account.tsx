@@ -7,7 +7,7 @@ import { Button, Chip, confirmAction, Tap } from '../components/ui';
 import { money, toISO } from '../lib/format';
 import { accountBalance } from '../lib/networth';
 import { useStore } from '../lib/store';
-import { accountKinds, colors } from '../lib/theme';
+import { accountKinds, colors, tc } from '../lib/theme';
 import { AccountKind } from '../lib/types';
 
 export default function AccountEditor() {
@@ -126,7 +126,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: '700', color: colors.ink },
   label: { fontSize: 13, fontWeight: '700', color: colors.sub, marginTop: 18, marginBottom: 8, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.6 },
   help: { fontSize: 13, color: colors.sub, marginTop: 8, marginHorizontal: 4, lineHeight: 18 },
-  payBtn: { backgroundColor: '#ECEAFE', borderRadius: 16, height: 52, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
+  payBtn: { backgroundColor: tc('#ECEAFE'), borderRadius: 16, height: 52, alignItems: 'center', justifyContent: 'center', marginTop: 14 },
   payText: { fontSize: 16, fontWeight: '700', color: colors.brand },
   switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 16, height: 52, marginTop: 18 },
   switchText: { fontSize: 16, fontWeight: '600', color: colors.ink },

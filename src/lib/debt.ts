@@ -1,8 +1,9 @@
 import { accountBalance, groupMeta, isDebt, itemValue } from './networth';
 import { refKey } from './transfers';
 import { Account, Category, MoneyRef, Transfer, Txn, WorthItem } from './types';
+import { tc } from './theme';
 
-export const DEBT_COLORS = ['#E5484D', '#F2711C', '#8A5CF6', '#0EA5E9', '#E5487F', '#E8930C', '#16A36A', '#7C5A3C', '#5B4CF0', '#0F9D8F'];
+export const DEBT_COLORS = [tc('#E5484D'), tc('#F2711C'), tc('#8A5CF6'), tc('#0EA5E9'), tc('#E5487F'), tc('#E8930C'), tc('#16A36A'), tc('#7C5A3C'), tc('#5B4CF0'), tc('#0F9D8F')];
 export const EST_CARD_APR = 24;
 
 export interface Debt {

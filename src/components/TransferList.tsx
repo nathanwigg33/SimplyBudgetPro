@@ -3,7 +3,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { dayLabel, money } from '../lib/format';
 import { useStore } from '../lib/store';
-import { colors } from '../lib/theme';
+import { colors, tc } from '../lib/theme';
 import { involves, kindLabel, rowText } from '../lib/transfers';
 import { MoneyRef, Transfer } from '../lib/types';
 import { Icon } from './Icon';
@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 4 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, gap: 6 },
   divider: { borderTopWidth: 1, borderTopColor: colors.line },
-  badge: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#ECEAFE', alignItems: 'center', justifyContent: 'center' },
+  badge: { width: 38, height: 38, borderRadius: 12, backgroundColor: tc('#ECEAFE'), alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 15, fontWeight: '600', color: colors.ink },
   sub: { fontSize: 13, color: colors.sub, marginTop: 2 },
   amt: { fontSize: 15, fontWeight: '700', color: colors.ink },

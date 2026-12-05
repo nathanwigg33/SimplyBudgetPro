@@ -7,7 +7,7 @@ import { Card, Chip, Tap, tap } from '../components/ui';
 import { catDebtKeys, durationLabel, getDebts, monthLabel, nextDue, simulate, startAmount, timeline, ymLabel } from '../lib/debt';
 import { dayLabel, fromISO, money, uid } from '../lib/format';
 import { useStore } from '../lib/store';
-import { colors } from '../lib/theme';
+import { colors, tc } from '../lib/theme';
 import { refKey } from '../lib/transfers';
 
 /** One debt: its numbers, the budget category that pays it, and recent payments. */
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
   jAmt: { fontSize: 13, fontWeight: '800', color: colors.sub, marginTop: 1 },
   whenBox: { backgroundColor: colors.bg, borderRadius: 12, padding: 12, marginTop: 14 },
   whenText: { fontSize: 13, color: colors.sub, lineHeight: 18 },
-  addStart: { marginTop: 14, backgroundColor: '#ECEAFE', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
+  addStart: { marginTop: 14, backgroundColor: tc('#ECEAFE'), borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12 },
   addStartText: { fontSize: 13, fontWeight: '700', color: colors.brand, textAlign: 'center' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   small: { fontSize: 13, color: colors.sub, marginTop: 6 },
@@ -251,9 +251,9 @@ const styles = StyleSheet.create({
   btnText: { fontSize: 15, fontWeight: '700', color: colors.ink },
   section: { fontSize: 19, fontWeight: '700', color: colors.ink, marginTop: 26, marginBottom: 12, letterSpacing: -0.3 },
   body: { fontSize: 14, color: colors.sub, lineHeight: 20 },
-  autoBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ECEAFE', borderRadius: 18, padding: 16 },
+  autoBtn: { flexDirection: 'row', alignItems: 'center', backgroundColor: tc('#ECEAFE'), borderRadius: 18, padding: 16 },
   autoTitle: { fontSize: 16, fontWeight: '700', color: colors.brand },
-  newCat: { marginTop: 6, paddingVertical: 10, alignItems: 'center', borderRadius: 12, backgroundColor: '#ECEAFE' },
+  newCat: { marginTop: 6, paddingVertical: 10, alignItems: 'center', borderRadius: 12, backgroundColor: tc('#ECEAFE') },
   newCatText: { fontSize: 14, fontWeight: '700', color: colors.brand },
   payRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
   divider: { borderTopWidth: 1, borderTopColor: colors.line },

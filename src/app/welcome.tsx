@@ -10,7 +10,7 @@ import { parseBackup, pickBackupFile, readClipboard } from '../lib/backup';
 import { money } from '../lib/format';
 import { STARTER, starterCategories } from '../lib/seed';
 import { useStore } from '../lib/store';
-import { colors, typeMeta, typeOrder } from '../lib/theme';
+import { colors, tc, typeMeta, typeOrder } from '../lib/theme';
 
 type Step = 'hello' | 'name' | 'income' | 'cats' | 'restore';
 
@@ -236,7 +236,7 @@ const styles = StyleSheet.create({
   linkText: { color: 'rgba(255,255,255,0.9)', fontSize: 15, fontWeight: '700' },
   restoreTitle: { color: '#fff', fontSize: 24, fontWeight: '800', letterSpacing: -0.5 },
   restoreSub: { color: 'rgba(255,255,255,0.85)', fontSize: 15, lineHeight: 21, marginTop: 6, marginBottom: 12 },
-  err: { color: '#FFE0E0', fontSize: 14, fontWeight: '600', marginTop: 12, textAlign: 'center' },
+  err: { color: tc('#FFE0E0'), fontSize: 14, fontWeight: '600', marginTop: 12, textAlign: 'center' },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   dots: { flexDirection: 'row', gap: 6 },

@@ -7,7 +7,7 @@ import { Card, Tap, tap } from '../../components/ui';
 import { durationLabel, getDebts, monthLabel, simulate, startAmount, timeline, ymLabel } from '../../lib/debt';
 import { fromISO, money, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
-import { colors } from '../../lib/theme';
+import { colors, tc } from '../../lib/theme';
 
 /** Simple and clean: what you owe, when you'll be free, and each debt with its own progress bar. */
 export default function DebtTab() {
@@ -107,7 +107,7 @@ export default function DebtTab() {
       )}
 
       {missingStart.length > 0 && needsInfo.length === 0 && (
-        <Tap onPress={() => router.push({ pathname: '/debt-edit', params: { key: missingStart[0].key } })} style={[styles.nudge, { backgroundColor: '#ECEAFE' }]}>
+        <Tap onPress={() => router.push({ pathname: '/debt-edit', params: { key: missingStart[0].key } })} style={[styles.nudge, { backgroundColor: tc('#ECEAFE') }]}>
           <Text style={{ fontSize: 18 }}>📍</Text>
           <Text style={styles.nudgeText}>
             Add when <Text style={{ fontWeight: '800' }}>{missingStart.length === 1 ? missingStart[0].name : `${missingStart.length} debts`}</Text> started to see everything you’ve paid off so far
@@ -208,8 +208,8 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: 1, borderTopColor: colors.line },
   name: { fontSize: 16, fontWeight: '700', color: colors.ink, flexShrink: 1 },
   bal: { fontSize: 17, fontWeight: '800', color: colors.ink, marginLeft: 10 },
-  focus: { fontSize: 11, fontWeight: '800', color: '#C2410C', backgroundColor: '#FFF1E6', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
-  auto: { fontSize: 11, fontWeight: '800', color: colors.brand, backgroundColor: '#ECEAFE', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
+  focus: { fontSize: 11, fontWeight: '800', color: tc('#C2410C'), backgroundColor: tc('#FFF1E6'), paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
+  auto: { fontSize: 11, fontWeight: '800', color: colors.brand, backgroundColor: tc('#ECEAFE'), paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
   barRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
   bar: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.track, overflow: 'hidden' },
   fill: { height: 8, borderRadius: 4 },
@@ -217,7 +217,7 @@ const styles = StyleSheet.create({
   pct: { fontSize: 12, fontWeight: '800', color: colors.ink },
   gone: { fontSize: 12, fontWeight: '700', color: colors.sub, textAlign: 'right' },
   planRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 20, padding: 16, marginTop: 12 },
-  party: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFF8E6', borderRadius: 20, padding: 14, marginTop: 12 },
+  party: { flexDirection: 'row', alignItems: 'center', backgroundColor: tc('#FFF8E6'), borderRadius: 20, padding: 14, marginTop: 12 },
   partyTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
   nudge: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.warnBg, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 12, marginTop: 12 },
   nudgeText: { flex: 1, fontSize: 14, color: colors.ink, lineHeight: 19 },

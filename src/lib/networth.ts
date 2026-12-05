@@ -1,25 +1,26 @@
 import { Account, AssetGroup, DebtGroup, MoneyRef, RetirementKind, RetirementPlan, Transfer, Txn, WorthGroup, WorthItem } from './types';
+import { tc } from './theme';
 
 export type Access = 'now' | 'soon' | 'locked';
 
 export const assetGroups: { g: AssetGroup; label: string; emoji: string; color: string; access: Access; hint: string }[] = [
-  { g: 'cash', label: 'Cash & savings', emoji: '🏦', color: '#0EA5E9', access: 'now', hint: 'Other checking, savings, high-yield savings, CDs' },
-  { g: 'investments', label: 'Investments', emoji: '📈', color: '#0F9D8F', access: 'soon', hint: 'Brokerage accounts, stocks, ETFs, bonds' },
-  { g: 'retirement', label: 'Retirement', emoji: '🌴', color: '#5B4CF0', access: 'locked', hint: '401(k), IRA, Roth IRA, 403(b), HSA, pension' },
-  { g: 'crypto', label: 'Crypto', emoji: '🪙', color: '#E8930C', access: 'soon', hint: 'Bitcoin, Ethereum, exchange balances' },
-  { g: 'property', label: 'Real estate', emoji: '🏡', color: '#16A36A', access: 'locked', hint: 'Your home, land, rental property' },
-  { g: 'vehicle', label: 'Vehicles', emoji: '🚗', color: '#7C5A3C', access: 'locked', hint: 'Cars, trucks, motorcycles, boats' },
-  { g: 'otherAsset', label: 'Other assets', emoji: '💎', color: '#E5487F', access: 'locked', hint: 'Jewelry, collectibles, a business, money owed to you' },
+  { g: 'cash', label: 'Cash & savings', emoji: '🏦', color: tc('#0EA5E9'), access: 'now', hint: 'Other checking, savings, high-yield savings, CDs' },
+  { g: 'investments', label: 'Investments', emoji: '📈', color: tc('#0F9D8F'), access: 'soon', hint: 'Brokerage accounts, stocks, ETFs, bonds' },
+  { g: 'retirement', label: 'Retirement', emoji: '🌴', color: tc('#5B4CF0'), access: 'locked', hint: '401(k), IRA, Roth IRA, 403(b), HSA, pension' },
+  { g: 'crypto', label: 'Crypto', emoji: '🪙', color: tc('#E8930C'), access: 'soon', hint: 'Bitcoin, Ethereum, exchange balances' },
+  { g: 'property', label: 'Real estate', emoji: '🏡', color: tc('#16A36A'), access: 'locked', hint: 'Your home, land, rental property' },
+  { g: 'vehicle', label: 'Vehicles', emoji: '🚗', color: tc('#7C5A3C'), access: 'locked', hint: 'Cars, trucks, motorcycles, boats' },
+  { g: 'otherAsset', label: 'Other assets', emoji: '💎', color: tc('#E5487F'), access: 'locked', hint: 'Jewelry, collectibles, a business, money owed to you' },
 ];
 
 export const debtGroups: { g: DebtGroup; label: string; emoji: string; color: string }[] = [
-  { g: 'creditCard', label: 'Credit cards', emoji: '💳', color: '#E5484D' },
-  { g: 'mortgage', label: 'Mortgage', emoji: '🏠', color: '#B4532A' },
-  { g: 'autoLoan', label: 'Auto loan', emoji: '🚙', color: '#C2410C' },
-  { g: 'studentLoan', label: 'Student loans', emoji: '🎓', color: '#9F1239' },
-  { g: 'personalLoan', label: 'Personal loan', emoji: '🤝', color: '#BE185D' },
-  { g: 'medical', label: 'Medical debt', emoji: '🏥', color: '#A21CAF' },
-  { g: 'otherDebt', label: 'Other debt', emoji: '📄', color: '#6B6F86' },
+  { g: 'creditCard', label: 'Credit cards', emoji: '💳', color: tc('#E5484D') },
+  { g: 'mortgage', label: 'Mortgage', emoji: '🏠', color: tc('#B4532A') },
+  { g: 'autoLoan', label: 'Auto loan', emoji: '🚙', color: tc('#C2410C') },
+  { g: 'studentLoan', label: 'Student loans', emoji: '🎓', color: tc('#9F1239') },
+  { g: 'personalLoan', label: 'Personal loan', emoji: '🤝', color: tc('#BE185D') },
+  { g: 'medical', label: 'Medical debt', emoji: '🏥', color: tc('#A21CAF') },
+  { g: 'otherDebt', label: 'Other debt', emoji: '📄', color: tc('#6B6F86') },
 ];
 
 export const retirementKinds: { k: RetirementKind; label: string }[] = [

@@ -12,7 +12,7 @@ import { Bar, Card, EmojiBadge, Pill, Ring, SectionTitle, Tap } from '../../comp
 import { nextDate } from '../../lib/recurring';
 import { greeting, money, shortDate, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
-import { colors, typeMeta, typeOrder } from '../../lib/theme';
+import { colors, tc, typeMeta, typeOrder } from '../../lib/theme';
 import { useSummary } from '../../lib/useSummary';
 
 export default function Home() {
@@ -93,7 +93,7 @@ export default function Home() {
               </View>
             )}
           </View>
-          <Ring pct={s.usedPct} size={128} stroke={13} to={over ? '#FFB4B4' : '#CFC2FF'}>
+          <Ring pct={s.usedPct} size={128} stroke={13} to={over ? tc('#FFB4B4') : tc('#CFC2FF')}>
             <Text style={styles.ringPct}>{Math.round(s.usedPct * 100)}%</Text>
             <Text style={styles.ringSub}>used</Text>
           </Ring>

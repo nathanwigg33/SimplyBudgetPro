@@ -20,7 +20,7 @@ import {
   worthLines,
 } from '../../lib/networth';
 import { useStore } from '../../lib/store';
-import { accountKinds, colors } from '../../lib/theme';
+import { accountKinds, colors, tc } from '../../lib/theme';
 
 function tint(hex: string) {
   return `${hex}1F`;
@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
   splitVal: { color: '#fff', fontSize: 20, fontWeight: '800', marginTop: 2, letterSpacing: -0.4 },
   body: { paddingHorizontal: 20, marginTop: -18 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 11, gap: 6 },
-  retireLink: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#ECEAFE', borderRadius: 18, padding: 16, marginTop: 14 },
+  retireLink: { flexDirection: 'row', alignItems: 'center', backgroundColor: tc('#ECEAFE'), borderRadius: 18, padding: 16, marginTop: 14 },
   actions: { flexDirection: 'row', gap: 10, marginTop: 12 },
   action: { flex: 1, backgroundColor: colors.card, borderRadius: 18, paddingVertical: 14, alignItems: 'center', gap: 4 },
   actionText: { fontSize: 13, fontWeight: '700', color: colors.ink },
@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   planField: { flex: 1, backgroundColor: colors.bg, borderRadius: 14, padding: 10 },
   planLabel: { fontSize: 11, fontWeight: '700', color: colors.sub, textTransform: 'uppercase', letterSpacing: 0.4 },
   planInput: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 2, padding: 0, outlineStyle: 'none' } as any,
-  proj: { marginTop: 14, backgroundColor: '#ECEAFE', borderRadius: 16, padding: 14 },
+  proj: { marginTop: 14, backgroundColor: tc('#ECEAFE'), borderRadius: 16, padding: 14 },
   projLabel: { fontSize: 13, color: colors.brand, fontWeight: '700' },
   projBig: { fontSize: 30, fontWeight: '800', color: colors.ink, letterSpacing: -0.8, marginTop: 2 },
   projSub: { fontSize: 12, color: colors.sub, marginTop: 4, lineHeight: 17 },

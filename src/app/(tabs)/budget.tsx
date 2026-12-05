@@ -6,7 +6,7 @@ import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { Bar, Card, Chip, EmojiBadge, Tap } from '../../components/ui';
 import { CatLine } from '../../lib/calc';
 import { money } from '../../lib/format';
-import { colors, typeMeta, typeOrder } from '../../lib/theme';
+import { colors, tc, typeMeta, typeOrder } from '../../lib/theme';
 import { CategoryType } from '../../lib/types';
 import { useSummary } from '../../lib/useSummary';
 
@@ -168,6 +168,6 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 15, fontWeight: '600', color: colors.ink, flexShrink: 1 },
   rowRight: { fontSize: 13, fontWeight: '700', marginLeft: 8 },
   rowSub: { fontSize: 12, color: colors.faint, marginTop: 5, fontWeight: '500' },
-  add: { marginTop: 20, height: 52, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: '#C9CBE0', alignItems: 'center', justifyContent: 'center' },
+  add: { marginTop: 20, height: 52, borderRadius: 18, borderWidth: 1.5, borderStyle: 'dashed', borderColor: tc('#C9CBE0'), alignItems: 'center', justifyContent: 'center' },
   addText: { fontSize: 15, fontWeight: '700', color: colors.brand },
 });

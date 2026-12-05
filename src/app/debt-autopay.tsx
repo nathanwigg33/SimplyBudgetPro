@@ -7,7 +7,7 @@ import { catDebtKeys, getDebts } from '../lib/debt';
 import { money, toISO, uid } from '../lib/format';
 import { groupMeta } from '../lib/networth';
 import { useStore } from '../lib/store';
-import { accountKinds, colors } from '../lib/theme';
+import { accountKinds, colors, tc } from '../lib/theme';
 import { refKey } from '../lib/transfers';
 import { MoneyRef } from '../lib/types';
 
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
   radioOn: { borderColor: colors.brand },
   radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: colors.brand },
   amount: { backgroundColor: colors.card, borderRadius: 16, height: 60, paddingHorizontal: 16, fontSize: 26, fontWeight: '800', color: colors.ink, outlineStyle: 'none' } as any,
-  summary: { backgroundColor: '#ECEAFE', borderRadius: 16, padding: 14, marginTop: 22 },
+  summary: { backgroundColor: tc('#ECEAFE'), borderRadius: 16, padding: 14, marginTop: 22 },
   summaryText: { fontSize: 15, fontWeight: '700', color: colors.ink, lineHeight: 21 },
   summaryNote: { fontSize: 13, color: colors.sub, marginTop: 6, lineHeight: 18 },
 });

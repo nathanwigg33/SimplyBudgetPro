@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon';
 import { Tap, tap } from '../components/ui';
 import { DEFAULT_FAVORITES, DESTINATIONS, MAX_FAVORITES } from '../lib/nav';
 import { useStore } from '../lib/store';
-import { colors } from '../lib/theme';
+import { colors, tc } from '../lib/theme';
 
 /** Every tab in one place, and where you pick which ones live in the bottom bar. */
 export default function More() {
@@ -62,7 +62,7 @@ export default function More() {
                 </View>
                 {d.tab ? (
                   editing ? (
-                    <Text style={[styles.star, fav && { color: '#F5A524' }]}>{fav ? '★' : '☆'}</Text>
+                    <Text style={[styles.star, fav && { color: tc('#F5A524') }]}>{fav ? '★' : '☆'}</Text>
                   ) : fav ? (
                     <Text style={styles.inBar}>In bar</Text>
                   ) : (
@@ -99,7 +99,7 @@ const styles = StyleSheet.create({
   name: { fontSize: 16, fontWeight: '700', color: colors.ink },
   blurb: { fontSize: 13, color: colors.sub, marginTop: 2 },
   star: { fontSize: 24, color: colors.faint, width: 30, textAlign: 'center' },
-  inBar: { fontSize: 12, fontWeight: '700', color: colors.brand, backgroundColor: '#ECEAFE', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' },
+  inBar: { fontSize: 12, fontWeight: '700', color: colors.brand, backgroundColor: tc('#ECEAFE'), paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' },
   note: { fontSize: 14, fontWeight: '600', color: colors.warn, textAlign: 'center', marginTop: 12 },
   reset: { marginTop: 16, alignItems: 'center', paddingVertical: 10 },
   resetText: { fontSize: 14, fontWeight: '700', color: colors.sub },

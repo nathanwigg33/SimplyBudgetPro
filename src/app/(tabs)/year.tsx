@@ -8,19 +8,19 @@ import { Ring, Tap } from '../../components/ui';
 import { money, shortDate } from '../../lib/format';
 import { firstMonth } from '../../lib/review';
 import { useStore } from '../../lib/store';
-import { colors, typeMeta } from '../../lib/theme';
+import { colors, tc, typeMeta } from '../../lib/theme';
 import { CellStatus, MONTH_LETTERS, MONTH_SHORT, yearReview, YearMonth } from '../../lib/yearReview';
 
 const IN = colors.good;
-const OUT = '#F2711C';
+const OUT = tc('#F2711C');
 const NET = colors.brand;
 const CELL: Record<CellStatus, string> = {
   future: 'transparent',
   none: colors.track,
-  under: '#3CC48A',
-  near: '#F5B83D',
+  under: tc('#3CC48A'),
+  near: tc('#F5B83D'),
   over: colors.bad,
-  unbudgeted: '#B9BDD0',
+  unbudgeted: tc('#B9BDD0'),
 };
 const signed = (n: number) => `${n >= 0 ? '+' : '−'}${money(Math.abs(n))}`;
 const mIdx = (k: string) => Number(k.slice(5)) - 1;
@@ -104,9 +104,9 @@ function InOutBars({ months, picked, onPick }: { months: YearMonth[]; picked: nu
         {w > 0 && (
           <Svg width={w} height={h}>
             {ticks.map((t) => (
-              <Line key={t} x1={axisW} x2={w} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#D5D8E5' : colors.line} strokeWidth={t === 0 ? 1.5 : 1} strokeDasharray={t === 0 ? undefined : '3 4'} />
+              <Line key={t} x1={axisW} x2={w} y1={y(t)} y2={y(t)} stroke={t === 0 ? tc('#D5D8E5') : colors.line} strokeWidth={t === 0 ? 1.5 : 1} strokeDasharray={t === 0 ? undefined : '3 4'} />
             ))}
-            {picked >= 0 && <Rect x={axisW + col * picked + 1} y={0} width={col - 2} height={h} rx={8} fill="#F1F0FF" />}
+            {picked >= 0 && <Rect x={axisW + col * picked + 1} y={0} width={col - 2} height={h} rx={8} fill={tc('#F1F0FF')} />}
             {months.map((mo, i) => {
               if (mo.future) return null;
               const x = cx(i);
@@ -150,19 +150,19 @@ function InOutBars({ months, picked, onPick }: { months: YearMonth[]; picked: nu
         {!m.hasData ? ' · no activity' : ''}
       </Text>
       <View style={styles.pickedRow}>
-        <View style={[styles.pickedBox, { backgroundColor: '#E8F7EF' }]}>
+        <View style={[styles.pickedBox, { backgroundColor: tc('#E8F7EF') }]}>
           <Text style={[styles.pickedLabel, { color: IN }]}>Money in</Text>
           <Text style={styles.pickedVal} numberOfLines={1} adjustsFontSizeToFit>
             {money(m.income)}
           </Text>
         </View>
-        <View style={[styles.pickedBox, { backgroundColor: '#FEF0E6' }]}>
+        <View style={[styles.pickedBox, { backgroundColor: tc('#FEF0E6') }]}>
           <Text style={[styles.pickedLabel, { color: OUT }]}>Money out</Text>
           <Text style={styles.pickedVal} numberOfLines={1} adjustsFontSizeToFit>
             {money(m.spent)}
           </Text>
         </View>
-        <View style={[styles.pickedBox, { backgroundColor: m.leftOver < 0 ? colors.badBg : '#EFEDFF' }]}>
+        <View style={[styles.pickedBox, { backgroundColor: m.leftOver < 0 ? colors.badBg : tc('#EFEDFF') }]}>
           <Text style={[styles.pickedLabel, { color: m.leftOver < 0 ? colors.bad : LEFT }]}>Left over</Text>
           <Text style={[styles.pickedVal, m.leftOver < 0 && { color: colors.bad }]} numberOfLines={1} adjustsFontSizeToFit>
             {money(m.leftOver)}
@@ -334,7 +334,7 @@ export default function YearTab() {
         ) : (
           <>
             {/* Year summary */}
-            <LinearGradient colors={kept ? ['#0B9466', '#1FBF7F'] : ['#C9303A', '#F0606A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.summary}>
+            <LinearGradient colors={kept ? [tc('#0B9466'), tc('#1FBF7F')] : [tc('#C9303A'), tc('#F0606A')]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.summary}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.sumEyebrow}>{kept ? `🎉 Kept in ${year}${year === thisYear ? ' so far' : ''}` : `⚠️ Overspent in ${year}`}</Text>
@@ -343,7 +343,7 @@ export default function YearTab() {
                   </Text>
                 </View>
                 {y.total.income > 0 && (
-                  <Ring pct={rate} size={84} stroke={9} track="rgba(255,255,255,0.22)" from="#FFFFFF" to="#D7FBE8">
+                  <Ring pct={rate} size={84} stroke={9} track="rgba(255,255,255,0.22)" from="#FFFFFF" to={tc('#D7FBE8')}>
                     <Text style={styles.ringPct}>{Math.round(rate * 100)}%</Text>
                     <Text style={styles.ringSub}>kept</Text>
                   </Ring>
@@ -408,7 +408,7 @@ export default function YearTab() {
                 const i = mIdx(m.key);
                 const mark = m.key === y.best ? ' ⭐' : m.key === y.worst ? ' ⚠️' : '';
                 return (
-                  <View key={m.key} style={[styles.tr, styles.trLine, i === picked && { backgroundColor: '#F6F5FF' }]}>
+                  <View key={m.key} style={[styles.tr, styles.trLine, i === picked && { backgroundColor: tc('#F6F5FF') }]}>
                     <Text style={[styles.td, styles.tMonth, { fontWeight: '700' }]}>
                       {MONTH_SHORT[i]}
                       {mark}

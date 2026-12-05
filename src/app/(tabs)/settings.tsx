@@ -10,7 +10,7 @@ import { money } from '../../lib/format';
 import { itemValue, retirementKinds } from '../../lib/networth';
 import { useStore } from '../../lib/store';
 import { signOut, useAuth, useSync } from '../../lib/sync';
-import { accountKinds, colors } from '../../lib/theme';
+import { accountKinds, applyScheme, colors, scheme, Scheme, schemePreview } from '../../lib/theme';
 
 export default function Settings() {
   const insets = useSafeAreaInsets();
@@ -94,6 +94,47 @@ export default function Settings() {
           <TextInput value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={colors.faint} style={styles.nameInput} />
         </View>
       </Card>
+
+      <SectionTitle>Color scheme</SectionTitle>
+      <View style={styles.schemes}>
+        {(
+          [
+            ['colorful', 'Colorful', 'Bright and playful', '#F4F5FA', '#3B2FD9', '#B067F0'],
+            ['stone', 'Warm stone', 'Calm and simple', '#F7F5F2', '#2E2B28', '#48423C'],
+          ] as [Scheme, string, string, string, string, string][]
+        ).map(([key, label, sub, bg, h1, h2]) => {
+          const on = scheme === key;
+          return (
+            <Tap
+              key={key}
+              onPress={() => !on && applyScheme(key)}
+              style={[styles.scheme, on && { borderColor: colors.brand }]}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              accessibilityLabel={`${label} color scheme`}
+            >
+              {/* A tiny preview of the app in this scheme */}
+              <View style={[styles.preview, { backgroundColor: bg }]}>
+                <View style={[styles.previewHead, { backgroundColor: h1 }]}>
+                  <View style={[styles.previewBar, { backgroundColor: h2, width: '55%' }]} />
+                </View>
+                <View style={styles.previewDots}>
+                  {schemePreview[key].map((c) => (
+                    <View key={c} style={[styles.previewDot, { backgroundColor: c }]} />
+                  ))}
+                </View>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.schemeLabel}>{label}</Text>
+                  <Text style={styles.small}>{sub}</Text>
+                </View>
+                <View style={[styles.radio, on && { borderColor: colors.brand }]}>{on && <View style={styles.radioDot} />}</View>
+              </View>
+            </Tap>
+          );
+        })}
+      </View>
 
       <SectionTitle
         right={
@@ -309,6 +350,16 @@ const styles = StyleSheet.create({
   stat: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 4 },
   link: { color: colors.brand, fontWeight: '700', fontSize: 14 },
   row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
+  schemes: { flexDirection: 'row', gap: 12 },
+  scheme: { flex: 1, backgroundColor: colors.card, borderRadius: 20, padding: 12, borderWidth: 2, borderColor: 'transparent' },
+  preview: { borderRadius: 12, overflow: 'hidden', height: 74 },
+  previewHead: { height: 30, justifyContent: 'center', paddingHorizontal: 10 },
+  previewBar: { height: 7, borderRadius: 4, opacity: 0.9 },
+  previewDots: { flexDirection: 'row', gap: 5, padding: 10 },
+  previewDot: { width: 14, height: 14, borderRadius: 7 },
+  schemeLabel: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: colors.line, alignItems: 'center', justifyContent: 'center' },
+  radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: colors.brand },
   divider: { borderTopWidth: 1, borderTopColor: colors.line },
   rowTitle: { fontSize: 15, fontWeight: '600', color: colors.ink },
   rowSub: { fontSize: 12, color: colors.sub, marginTop: 2 },

@@ -7,7 +7,7 @@ import { fromISO, money, toISO, uid } from '../lib/format';
 import { itemValue, retirementKinds } from '../lib/networth';
 import { freqLabels, occurrences } from '../lib/recurring';
 import { matchThisYear, useStore } from '../lib/store';
-import { colors } from '../lib/theme';
+import { colors, tc } from '../lib/theme';
 import { Freq } from '../lib/types';
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
   choice: { backgroundColor: colors.card, borderRadius: 16, padding: 14, borderWidth: 2, borderColor: 'transparent' },
   choiceOn: { borderColor: colors.brand },
   choiceTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  summary: { backgroundColor: '#ECEAFE', borderRadius: 16, padding: 14, marginTop: 22 },
+  summary: { backgroundColor: tc('#ECEAFE'), borderRadius: 16, padding: 14, marginTop: 22 },
   sumTitle: { fontSize: 16, fontWeight: '800', color: colors.ink },
   sumLine: { fontSize: 14, color: colors.ink, marginTop: 4 },
   sumNote: { fontSize: 12, color: colors.sub, marginTop: 8, lineHeight: 17 },
