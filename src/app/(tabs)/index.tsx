@@ -44,7 +44,6 @@ export default function Home() {
     .filter((l) => l.cat.type !== 'income' && l.actual > 0)
     .sort((a, b) => b.actual - a.actual)
     .slice(0, 5);
-  const topMax = top[0]?.actual ?? 1;
 
   let mood = { text: 'Right on track', color: colors.good, bg: colors.goodBg };
   if (s.usedPct > 1) mood = { text: 'Over budget', color: colors.bad, bg: colors.badBg };
@@ -231,9 +230,22 @@ export default function Home() {
                     <Text style={[styles.rowTitle, { flex: 1 }]} numberOfLines={1}>
                       {l.cat.name}
                     </Text>
-                    <Text style={styles.rowAmt}>{money(l.actual)}</Text>
+                    <Text style={[styles.rowAmt, l.budget > 0 && l.status === 'over' && { color: colors.bad }]}>
+                      {money(l.actual)}
+                      {l.budget > 0 && <Text style={styles.rowOf}> / {money(l.budget)}</Text>}
+                    </Text>
                   </View>
-                  <Bar pct={l.actual / topMax} color={typeMeta[l.cat.type].color} height={6} />
+                  {l.budget > 0 ? (
+                    // How much of this category's own budget is used.
+                    <Bar
+                      pct={Math.min(1, l.actual / l.budget)}
+                      color={l.status === 'over' ? colors.bad : l.status === 'near' ? colors.warn : typeMeta[l.cat.type].color}
+                      height={6}
+                    />
+                  ) : (
+                    <Text style={styles.noBudget}>No budget set</Text>
+                  )}
+                  {l.budget > 0 && l.status === 'over' && <Text style={styles.overNote}>Over by {money(l.actual - l.budget)}</Text>}
                 </View>
               ))}
             </Card>
@@ -306,6 +318,9 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 15, fontWeight: '600', color: colors.ink },
   rowSub: { fontSize: 13, color: colors.sub, marginTop: 2 },
   rowAmt: { fontSize: 15, fontWeight: '700', color: colors.ink },
+  rowOf: { fontSize: 13, fontWeight: '500', color: colors.faint },
+  noBudget: { fontSize: 12, color: colors.faint, fontWeight: '600' },
+  overNote: { fontSize: 12, color: colors.bad, fontWeight: '700', marginTop: 4 },
   typeCard: { width: 132, borderRadius: 22, padding: 14, marginRight: 10 },
   typeName: { fontSize: 13, fontWeight: '700', marginTop: 8 },
   typeVal: { fontSize: 20, fontWeight: '800', color: colors.ink, marginTop: 2, letterSpacing: -0.4 },

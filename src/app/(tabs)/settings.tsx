@@ -340,7 +340,7 @@ const SCHEMES: { key: SchemePref; label: string; sub: string }[] = [
   { key: 'colorful', label: 'Colorful', sub: 'Bright and playful' },
   { key: 'mono', label: 'Black & white', sub: 'Just the basics' },
   { key: 'dark', label: 'Dark', sub: 'Easy on the eyes at night' },
-  { key: 'auto', label: 'Automatic', sub: 'Dark when your device is' },
+  { key: 'auto', label: 'Automatic', sub: 'Dark from 7pm to 7am' },
 ];
 /** Preview colors for each scheme, always shown as they really look. */
 const MINI: Record<Scheme, { bg: string; head: string; bar: string }> = {

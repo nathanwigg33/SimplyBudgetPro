@@ -1,12 +1,15 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect } from 'react';
-import { ActivityIndicator, Appearance, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SignIn } from '../components/SignIn';
 import { useStore } from '../lib/store';
 import { startSync, useAuth, useSync } from '../lib/sync';
-import { colors, isDark, reloadApp, schemePref } from '../lib/theme';
+import { DESTINATIONS } from '../lib/nav';
+import { colors, isDark, isNight, reloadApp, schemePref } from '../lib/theme';
+
+const TAB_PATHS = new Set(DESTINATIONS.map((d) => d.path));
 
 export default function RootLayout() {
   const storeReady = useStore((s) => s.hydrated);
@@ -15,7 +18,7 @@ export default function RootLayout() {
   const synced = useSync((s) => s.ready);
   const hydrated = storeReady && authReady;
 
-  // On Automatic, restart in the other scheme when the device switches between light and dark.
+  // On Automatic, switch between Colorful and Dark at 7am and 7pm.
   useEffect(() => {
     if (typeof document !== 'undefined') {
       // Page edges (behind the bottom bar and the phone's home strip) and the browser's bar color.
@@ -25,14 +28,16 @@ export default function RootLayout() {
       document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
     }
     if (schemePref !== 'auto') return;
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-      const mq = window.matchMedia('(prefers-color-scheme: dark)');
-      const onChange = () => mq.matches !== isDark && void reloadApp();
-      mq.addEventListener('change', onChange);
-      return () => mq.removeEventListener('change', onChange);
-    }
-    const sub = Appearance.addChangeListener(({ colorScheme }) => (colorScheme === 'dark') !== isDark && void reloadApp());
-    return () => sub.remove();
+    const due = () => isNight() !== isDark;
+    // Switch right away when coming back to the app; while it's open, switch on the main
+    // screens only, so nothing being typed on an add or edit screen is lost.
+    const onTab = () => typeof window === 'undefined' || !window.location || TAB_PATHS.has(window.location.pathname);
+    const timer = setInterval(() => due() && onTab() && void reloadApp(), 60_000);
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && due() && void reloadApp());
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
   }, []);
 
   // Signed in: download the latest budget, then keep this device and the account in step.

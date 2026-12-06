@@ -1,4 +1,3 @@
-import { Appearance } from 'react-native';
 import { AccountKind, CategoryType } from './types';
 
 /**
@@ -7,7 +6,7 @@ import { AccountKind, CategoryType } from './types';
  * swaps it for its partner in the scheme that's on.
  */
 export type Scheme = 'colorful' | 'mono' | 'dark';
-/** What the person picked; 'auto' follows the device's light/dark setting (Colorful by day, Dark at night). */
+/** What the person picked; 'auto' goes by the clock: Colorful by day, Dark from 7pm to 7am. */
 export type SchemePref = Scheme | 'auto';
 export const SCHEME_KEY = 'simplybudgetpro-scheme';
 
@@ -22,18 +21,16 @@ function readPref(): SchemePref {
   }
 }
 
-/** Is the phone or computer itself in dark mode? */
-export function systemIsDark(): boolean {
-  try {
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') return window.matchMedia('(prefers-color-scheme: dark)').matches;
-    return Appearance.getColorScheme() === 'dark';
-  } catch {
-    return false;
-  }
+export const NIGHT_START = 19; // 7pm
+export const NIGHT_END = 7; // 7am
+/** Is it night right now (when Automatic uses Dark)? */
+export function isNight(d = new Date()): boolean {
+  const h = d.getHours();
+  return h >= NIGHT_START || h < NIGHT_END;
 }
 
 export const schemePref: SchemePref = readPref();
-export const scheme: Scheme = schemePref === 'auto' ? (systemIsDark() ? 'dark' : 'colorful') : schemePref;
+export const scheme: Scheme = schemePref === 'auto' ? (isNight() ? 'dark' : 'colorful') : schemePref;
 export const isDark = scheme === 'dark';
 
 
