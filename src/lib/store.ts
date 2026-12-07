@@ -201,8 +201,9 @@ export const useStore = create<State>()(
         const s = get();
         let cur: Ledger = s;
         let count = 0;
-        // Clean up anything left behind by a 401(k), loan or card that was deleted.
-        const live = pruneOrphans(s.recurring, s.accounts, s.worthItems);
+        // Clean up anything left behind by a 401(k), loan or card that was deleted, and point
+        // loan payments whose budget category was deleted at the category that loan belongs to now.
+        const live = repairDebtCategories(pruneOrphans(s.recurring, s.accounts, s.worthItems), s.categories);
         if (live !== s.recurring) set({ recurring: live });
         const recurring = live.map((r) => {
           if (!r.auto) return r;
@@ -330,6 +331,19 @@ export function pruneOrphans(recurring: Recurring[], accounts: Account[], items:
   };
   const kept = recurring.filter((r) => exists(r.contribTo) && exists(r.payDebt));
   return kept.length === recurring.length ? recurring : kept;
+}
+
+/** A loan payment whose category no longer exists goes to the category that loan is linked to now. */
+export function repairDebtCategories(recurring: Recurring[], categories: Category[]) {
+  let changed = false;
+  const out = recurring.map((r) => {
+    if (!r.payDebt || r.asTransfer || categories.some((c) => c.id === r.categoryId)) return r;
+    const home = categories.find((c) => catDebtKeys(c).includes(r.payDebt!));
+    if (!home) return r;
+    changed = true;
+    return { ...r, categoryId: home.id };
+  });
+  return changed ? out : recurring;
 }
 
 export function autopayAmount(s: Ledger, r: Recurring) {
