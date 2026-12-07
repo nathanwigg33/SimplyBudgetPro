@@ -5,7 +5,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Chip, confirmAction, Tap, tap } from '../components/ui';
 import { fromISO, shortDate, toISO } from '../lib/format';
+import { AutopayGuard, useLoggedIds } from '../components/LoanPayment';
 import { catDebtKeys } from '../lib/debt';
+import { monthAutopay } from '../lib/recurring';
 import { useStore } from '../lib/store';
 import { colors, typeMeta, typeOrder } from '../lib/theme';
 
@@ -107,9 +109,16 @@ export default function AddTxn() {
   const [pickedDebt, setPickedDebt] = useState<string | undefined>(existing?.paysDebt);
   const target = debtChoices.length === 1 ? debtChoices[0] : debtChoices.includes(pickedDebt ?? '') ? pickedDebt : undefined;
   const canSave = value > 0 && !!catId && !!acctId && (debtChoices.length < 2 || !!target);
+  // A loan payment in a month its automatic payment covers: this month's payment, or an extra one?
+  const recurring = useStore((s) => s.recurring);
+  const skipRecurring = useStore((s) => s.skipRecurring);
+  const loggedIds = useLoggedIds();
+  const [guardChoice, setGuardChoice] = useState<'month' | 'extra'>('month');
+  const guard = !existing && direction === 'out' && target ? monthAutopay(recurring, target, date, loggedIds) : undefined;
 
   function save() {
     if (!canSave) return;
+    if (guard?.state === 'upcoming' && guardChoice === 'month') skipRecurring(guard.r.id, guard.date);
     tap('success');
     saveTxn({
       id: existing?.id,
@@ -231,6 +240,12 @@ export default function AddTxn() {
             </View>
             {!target && <Text style={[styles.linkNote, { color: colors.warn }]}>Pick the loan this payment goes to</Text>}
           </>
+        )}
+
+        {guard && target && (
+          <View style={{ paddingHorizontal: 20 }}>
+            <AutopayGuard guard={guard} loanName={debtName(target)!} choice={guardChoice} setChoice={setGuardChoice} />
+          </View>
         )}
 
         <Text style={styles.label}>Paid with</Text>

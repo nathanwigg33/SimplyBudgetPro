@@ -132,3 +132,29 @@ export function splitProblem(total: number, parts: SplitPart[]) {
 export function txnId(r: Recurring, date: string, i: number) {
   return `rec-${r.id}-${date}-${i}`;
 }
+
+export type MonthAutopay = {
+  r: Recurring;
+  /** This month's automatic payment date. */
+  date: string;
+  /** upcoming: not logged yet · logged: the automatic payment already went in · covered: marked as paid by hand. */
+  state: 'upcoming' | 'logged' | 'covered';
+};
+
+/**
+ * A loan or card's automatic payment for the month a payment is dated in, so a hand-entered
+ * payment can count as that month's payment instead of a second one.
+ */
+export function monthAutopay(recurring: Recurring[], debtKey: string | undefined, onDate: string, loggedIds: Set<string>): MonthAutopay | undefined {
+  if (!debtKey) return undefined;
+  const r = recurring.find((x) => x.payDebt === debtKey && !x.paused);
+  if (!r) return undefined;
+  const month = onDate.slice(0, 7);
+  const date = occurrences(r, addDays(`${month}-01`, -1), `${month}-31`, 3).find((d) => d.startsWith(month));
+  if (!date) return undefined;
+  const prefix = `rec-${r.id}-${date}`;
+  const logged = [...loggedIds].some((id) => id === prefix || id.startsWith(`${prefix}-`));
+  if (logged) return { r, date, state: 'logged' };
+  if (r.lastDone && r.lastDone >= date) return { r, date, state: 'covered' };
+  return { r, date, state: 'upcoming' };
+}

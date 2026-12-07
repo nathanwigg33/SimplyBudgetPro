@@ -4,6 +4,7 @@ import { catDebtKeys } from '../lib/debt';
 import { groupMeta } from '../lib/networth';
 import { useStore } from '../lib/store';
 import { accountKinds, colors } from '../lib/theme';
+import { MonthAutopay } from '../lib/recurring';
 import { refKey } from '../lib/transfers';
 import { Category, MoneyRef, WorthGroup } from '../lib/types';
 import { Chip, Tap } from './ui';
@@ -149,4 +150,53 @@ const styles = StyleSheet.create({
   summary: { backgroundColor: colors.track, borderRadius: 16, padding: 14, marginTop: 22 },
   summaryText: { fontSize: 15, fontWeight: '700', color: colors.ink, lineHeight: 21 },
   summaryNote: { fontSize: 13, color: colors.sub, marginTop: 6, lineHeight: 18 },
+  guard: { backgroundColor: colors.track, borderRadius: 16, padding: 14, marginTop: 18, gap: 8 },
+  guardTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  guardText: { fontSize: 13, color: colors.sub, lineHeight: 18 },
+  guardOpt: { backgroundColor: colors.card, borderRadius: 14, padding: 12, borderWidth: 2, borderColor: 'transparent' },
 });
+
+/** Ids of everything automatic payments have logged, for telling "already logged" from "paid by hand". */
+export function useLoggedIds() {
+  const txns = useStore((s) => s.txns);
+  const transfers = useStore((s) => s.transfers);
+  return useMemo(() => new Set([...txns.map((t) => t.id), ...transfers.map((t) => t.id)]), [txns, transfers]);
+}
+
+const monthName = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, 1).toLocaleDateString(undefined, { month: 'long' });
+const dayLabel = (iso: string) => new Date(Number(iso.slice(0, 4)), Number(iso.slice(5, 7)) - 1, Number(iso.slice(8, 10))).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+
+/**
+ * Shown when paying a loan by hand in a month its automatic payment covers: count this as the
+ * month's payment (the automatic one is skipped) or as an extra payment on top.
+ */
+export function AutopayGuard({ guard, loanName, choice, setChoice }: { guard: MonthAutopay; loanName: string; choice: 'month' | 'extra'; setChoice: (c: 'month' | 'extra') => void }) {
+  const amt = `$${guard.r.amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const m = monthName(guard.date);
+  if (guard.state !== 'upcoming')
+    return (
+      <View style={[styles.guard, { backgroundColor: colors.warnBg }]}>
+        <Text style={[styles.guardTitle, { color: colors.warn }]}>⚠️ {m}’s {loanName} payment is already in</Text>
+        <Text style={styles.guardText}>
+          {guard.state === 'logged'
+            ? `The automatic ${amt} payment logged on ${dayLabel(guard.date)}.`
+            : `You already paid ${m}’s payment by hand, so the automatic one was skipped.`}{' '}
+          This one will count as an extra payment. If it’s the same payment, close this instead.
+        </Text>
+      </View>
+    );
+  return (
+    <View style={styles.guard}>
+      <Text style={styles.guardTitle}>🔁 {loanName} pays itself on {dayLabel(guard.date)}</Text>
+      <Text style={styles.guardText}>Your automatic {amt} payment hasn’t logged yet this month.</Text>
+      <Tap onPress={() => setChoice('month')} style={[styles.guardOpt, choice === 'month' && styles.modeOn]}>
+        <Text style={styles.modeTitle}>This is my {m} payment</Text>
+        <Text style={styles.modeSub}>Skip the automatic one on {dayLabel(guard.date)} so it isn’t counted twice</Text>
+      </Tap>
+      <Tap onPress={() => setChoice('extra')} style={[styles.guardOpt, choice === 'extra' && styles.modeOn]}>
+        <Text style={styles.modeTitle}>Extra payment</Text>
+        <Text style={styles.modeSub}>Keep the automatic one too</Text>
+      </Tap>
+    </View>
+  );
+}

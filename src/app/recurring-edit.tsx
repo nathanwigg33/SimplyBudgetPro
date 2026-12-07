@@ -4,6 +4,7 @@ import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-nat
 import { Icon } from '../components/Icon';
 import { Button, Chip, confirmAction, Tap, tap } from '../components/ui';
 import { fromISO, money, toISO } from '../lib/format';
+import { catDebtKeys } from '../lib/debt';
 import { groupMeta } from '../lib/networth';
 import { freqLabels, occurrences, splitAmount, splitProblem } from '../lib/recurring';
 import { useStore } from '../lib/store';
@@ -107,7 +108,15 @@ export default function RecurringEditor() {
   const splitErr = draft.split && amount ? splitProblem(amount, draft.split) : undefined;
   const splitting = direction === 'in' && splitOn;
   // With a split, the split itself says where the money goes.
-  const ok = !!desc.trim() && !!amount && amount > 0 && !!catId && (splitting ? parts.length > 0 && !splitErr : !!toRef);
+  // A budget that belongs to a loan (Car Payment, Student Loan…): its payments are set up on the
+  // loan itself, so one setup covers the budget, bank, debt and net worth, and there's never a second copy.
+  const loanKeys = direction === 'out' && !existing?.payDebt ? catDebtKeys(cats.find((c) => c.id === catId)) : [];
+  const loanName = (k: string) => {
+    const [type, id] = k.split(':');
+    return type === 'account' ? accounts.find((a) => a.id === id)?.name : items.find((i) => i.id === id)?.name;
+  };
+  const loans = loanKeys.filter((k) => loanName(k)).map((k) => ({ key: k, name: loanName(k)!, has: list.some((r) => r.payDebt === k) }));
+  const ok = loans.length === 0 && !!desc.trim() && !!amount && amount > 0 && !!catId && (splitting ? parts.length > 0 && !splitErr : !!toRef);
 
   function setDir(d: 'in' | 'out') {
     setDirection(d);
@@ -185,6 +194,21 @@ export default function RecurringEditor() {
             <Chip key={c.id} label={`${c.emoji} ${c.name}`} active={catId === c.id} onPress={() => setCatId(c.id)} color={colors.ink} />
           ))}
         </View>
+
+        {loans.length > 0 && (
+          <View style={styles.loanNote}>
+            <Text style={styles.loanTitle}>This budget pays {loans.length === 1 ? loans[0].name : 'your loans'}</Text>
+            <Text style={styles.loanText}>
+              Loan payments are set up on the loan, so one setup covers your budget, bank, debt and net worth, and nothing gets counted twice.
+            </Text>
+            {loans.map((l) => (
+              <Tap key={l.key} onPress={() => router.replace({ pathname: '/debt-autopay', params: { key: l.key } })} style={styles.loanBtn}>
+                <Text style={styles.loanBtnText}>{l.has ? `Open ${l.name}’s payment` : `Set up ${l.name}’s payment`}</Text>
+                <Icon name="chevron" size={16} color={colors.brand} />
+              </Tap>
+            ))}
+          </View>
+        )}
 
         <Text style={styles.label}>How often</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -368,6 +392,11 @@ export default function RecurringEditor() {
 }
 
 const styles = StyleSheet.create({
+  loanNote: { backgroundColor: colors.track, borderRadius: 16, padding: 14, marginTop: 14, gap: 8 },
+  loanTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
+  loanText: { fontSize: 13, color: colors.sub, lineHeight: 18 },
+  loanBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.card, borderRadius: 14, paddingHorizontal: 14, height: 46 },
+  loanBtnText: { fontSize: 15, fontWeight: '700', color: colors.brand },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14 },
   iconBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 17, fontWeight: '700', color: colors.ink },

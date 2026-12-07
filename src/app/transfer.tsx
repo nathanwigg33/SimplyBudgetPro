@@ -2,11 +2,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icon';
-import { defaultDebtCategory, NEW_CATEGORY } from '../components/LoanPayment';
+import { AutopayGuard, defaultDebtCategory, NEW_CATEGORY, useLoggedIds } from '../components/LoanPayment';
+import { monthAutopay } from '../lib/recurring';
 import { Button, Chip, confirmAction, Tap, tap } from '../components/ui';
 import { money, toISO } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
+import { getDebts } from '../lib/debt';
 import { kindLabel, MoneyOption, moneyOptions, refKey, sourcesFor, targetsFor } from '../lib/transfers';
 import { TransferKind } from '../lib/types';
 
@@ -26,6 +28,10 @@ export default function TransferScreen() {
   const categories = useStore((s) => s.categories);
   const ensureDebtCategory = useStore((s) => s.ensureDebtCategory);
   const saveTxn = useStore((s) => s.saveTxn);
+  const recurring = useStore((s) => s.recurring);
+  const skipRecurring = useStore((s) => s.skipRecurring);
+  const loggedIds = useLoggedIds();
+  const [guardChoice, setGuardChoice] = useState<'month' | 'extra'>('month');
   const existing = params.id ? transfers.find((t) => t.id === params.id) : undefined;
 
   // Balances as they'd be without this transfer, so the before → after preview is right when editing.
@@ -60,8 +66,14 @@ export default function TransferScreen() {
   const loanCat = to ? defaultDebtCategory(categories, to.key, items.find((i) => `item:${i.id}` === to.key)?.group) : NEW_CATEGORY;
   const loanCatName = loanCat === NEW_CATEGORY ? `a new “${to?.name ?? 'Loan'} payment”` : (categories.find((c) => c.id === loanCat)?.name ?? '');
 
+  // Paying by hand in a month the automatic payment covers: this month's payment, or an extra one?
+  const guard = !existing && kind !== 'move' && to ? monthAutopay(recurring, to.key, date, loggedIds) : undefined;
+  // Counted as spending, the month's interest comes out first (same as the real payment does).
+  const apr = asSpending && to ? (getDebts(accounts, items, txns, transfers).find((d) => d.key === to.key)?.apr ?? 0) : 0;
+  const interest = asSpending && to ? Math.round(((to.value * apr) / 1200) * 100) / 100 : 0;
   const typed = num(amt);
-  const amount = typed === undefined ? undefined : mode === 'left' && to ? Math.round((to.value - typed) * 100) / 100 : typed;
+  // "New balance": what you paid is the drop in the balance, plus this month's interest when it counts as spending.
+  const amount = typed === undefined ? undefined : mode === 'left' && to ? Math.round((to.value - typed + interest) * 100) / 100 : typed;
   const ok = !!to && !!from && amount !== undefined && amount > 0;
 
   function switchKind(k: TransferKind) {
@@ -78,6 +90,7 @@ export default function TransferScreen() {
 
   function onSave() {
     if (!ok) return;
+    if (guard?.state === 'upcoming' && guardChoice === 'month') skipRecurring(guard.r.id, guard.date);
     if (asSpending) {
       // Spending in the loan's budget that comes out of the bank and pays down the loan.
       const categoryId = ensureDebtCategory({ debtKey: to!.key, name: to!.name, emoji: to!.emoji, categoryId: loanCat === NEW_CATEGORY ? undefined : loanCat });
@@ -120,7 +133,8 @@ export default function TransferScreen() {
     );
   }
 
-  const toAfter = to && amount !== undefined ? Math.round((debtTarget ? to.value - amount : to.value + amount) * 100) / 100 : undefined;
+  const lowersBy = amount !== undefined ? (asSpending ? Math.min(to?.value ?? 0, Math.max(0, amount - interest)) : amount) : 0;
+  const toAfter = to && amount !== undefined ? Math.round((debtTarget ? to.value - lowersBy : to.value + amount) * 100) / 100 : undefined;
   const fromAfter = from && amount !== undefined ? Math.round((from.value - amount) * 100) / 100 : undefined;
 
   return (
@@ -249,7 +263,7 @@ export default function TransferScreen() {
             {fromAfter! < 0 && <Text style={styles.warn}>This would take {from.name} below $0.</Text>}
             <Text style={styles.previewNote}>
               {asSpending
-                ? `Counts as spending in your ${loanCatName} budget. The month’s interest comes out first, so ${to.name} drops by a little less than the payment.`
+                ? `Counts as spending in your ${loanCatName} budget.${interest > 0 ? ` ${money(Math.min(interest, amount), { cents: true })} of it is this month’s interest, so ${to.name} drops by ${money(lowersBy, { cents: true })}.` : ''}`
                 : kind === 'card'
                   ? 'Doesn’t count as spending. The purchases already did.'
                   : 'Doesn’t count as spending.'}
@@ -259,6 +273,8 @@ export default function TransferScreen() {
         {mode === 'left' && amount !== undefined && amount <= 0 && to && (
           <Text style={[styles.warn, { marginTop: 14 }]}>That’s not lower than what you owe now ({money(to.value, { cents: true })}).</Text>
         )}
+
+        {guard && to && <AutopayGuard guard={guard} loanName={to.name} choice={guardChoice} setChoice={setGuardChoice} />}
 
         {kind === 'loan' && (
           <View style={styles.spendRow}>
