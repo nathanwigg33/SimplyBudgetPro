@@ -51,6 +51,25 @@ interface State {
   runRecurring: (today: string) => number;
   setDebtPlan: (p: Partial<DebtPlan>) => void;
   setNavFavorites: (keys: string[]) => void;
+  /**
+   * The budget category a loan's payments count in: the given one (linked to the loan if it
+   * isn't yet), the one already linked, or a new "<loan> payment" category. Returns its id.
+   */
+  ensureDebtCategory: (o: { debtKey: string; name: string; emoji: string; amount?: number; categoryId?: string }) => string;
+  /** One-step loan payment: budget category + link + monthly automatic payment, logged now if due. */
+  setupLoanPayment: (o: {
+    debtKey: string;
+    name: string;
+    emoji: string;
+    amount: number;
+    day: number;
+    from: MoneyRef;
+    auto: boolean;
+    categoryId?: string;
+    recurringId?: string;
+    /** For a loan you just added: this month's payment is probably already made, so start tomorrow. */
+    startTomorrow?: boolean;
+  }) => void;
   /** APR, minimum payment and due day for a card or loan (budget account or Worth tab item). */
   /** Only the fields passed are changed (pass undefined to clear one). */
   setDebtDetails: (ref: MoneyRef, d: { apr?: number; min?: number; dueDay?: number; origAmount?: number; origDate?: string }) => void;
@@ -163,6 +182,50 @@ export const useStore = create<State>()(
         set((s) => ({ recurring: s.recurring.map((x) => (x.id === id ? { ...x, lastDone: !x.lastDone || date > x.lastDone ? date : x.lastDone } : x)) })),
       setDebtPlan: (p) => set((s) => ({ debtPlan: { ...s.debtPlan, ...p } })),
       setNavFavorites: (keys) => set({ navFavorites: keys }),
+      ensureDebtCategory: ({ debtKey, name, emoji, amount, categoryId }) => {
+        const st = get();
+        const linked = st.categories.find((c) => catDebtKeys(c).includes(debtKey));
+        let id = categoryId ?? linked?.id;
+        if (!id) {
+          id = uid();
+          st.saveCategory({ id, name: `${name} payment`, type: 'debt', budget: Math.round(amount ?? 0), emoji });
+        }
+        if (!catDebtKeys(get().categories.find((c) => c.id === id)).includes(debtKey)) get().linkCategory(id, debtKey);
+        // The budget covers at least every loan payment that counts in it (e.g. several student loans).
+        const c = get().categories.find((x) => x.id === id);
+        if (c && amount) {
+          const keys = catDebtKeys(c);
+          const others = get()
+            .recurring.filter((r) => r.payDebt && r.payDebt !== debtKey && keys.includes(r.payDebt) && !r.asTransfer)
+            .reduce((sum, r) => sum + r.amount, 0);
+          const need = Math.round(others + amount);
+          if (c.budget < need) get().saveCategory({ ...c, budget: need });
+        }
+        return id;
+      },
+      setupLoanPayment: ({ debtKey, name, emoji, amount, day, from, auto, categoryId, recurringId, startTomorrow }) => {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        const catId = get().ensureDebtCategory({ debtKey, name, emoji, amount, categoryId });
+        const old = recurringId ? get().recurring.find((r) => r.id === recurringId) : undefined;
+        get().saveRecurring({
+          id: recurringId,
+          desc: `${name} payment`,
+          categoryId: catId,
+          direction: 'out',
+          amount: Math.round(amount * 100) / 100,
+          freq: 'monthly',
+          day,
+          start: old?.start ?? toISO(startTomorrow ? tomorrow : new Date()),
+          auto,
+          to: from,
+          payDebt: debtKey,
+          asTransfer: false,
+          payMode: 'fixed',
+          lastDone: old?.lastDone,
+        });
+        get().runRecurring(toISO(new Date())); // due today? log it now
+      },
       setDebtDetails: (ref, d) =>
         set((s) => {
           const has = (k: string) => Object.prototype.hasOwnProperty.call(d, k);

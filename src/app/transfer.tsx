@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icon';
+import { defaultDebtCategory, NEW_CATEGORY } from '../components/LoanPayment';
 import { Button, Chip, confirmAction, Tap, tap } from '../components/ui';
 import { money, toISO } from '../lib/format';
 import { useStore } from '../lib/store';
@@ -22,6 +23,9 @@ export default function TransferScreen() {
   const transfers = useStore((s) => s.transfers);
   const save = useStore((s) => s.saveTransfer);
   const del = useStore((s) => s.deleteTransfer);
+  const categories = useStore((s) => s.categories);
+  const ensureDebtCategory = useStore((s) => s.ensureDebtCategory);
+  const saveTxn = useStore((s) => s.saveTxn);
   const existing = params.id ? transfers.find((t) => t.id === params.id) : undefined;
 
   // Balances as they'd be without this transfer, so the before → after preview is right when editing.
@@ -49,6 +53,13 @@ export default function TransferScreen() {
   y.setDate(y.getDate() - 1);
   const yesterday = toISO(y);
 
+  // Loan payments count as spending in the loan's budget unless you switch it off (a payment
+  // recorded before this switch existed stays as it was until you turn it on).
+  const [spend, setSpend] = useState(!existing);
+  const asSpending = kind === 'loan' && spend;
+  const loanCat = to ? defaultDebtCategory(categories, to.key, items.find((i) => `item:${i.id}` === to.key)?.group) : NEW_CATEGORY;
+  const loanCatName = loanCat === NEW_CATEGORY ? `a new “${to?.name ?? 'Loan'} payment”` : (categories.find((c) => c.id === loanCat)?.name ?? '');
+
   const typed = num(amt);
   const amount = typed === undefined ? undefined : mode === 'left' && to ? Math.round((to.value - typed) * 100) / 100 : typed;
   const ok = !!to && !!from && amount !== undefined && amount > 0;
@@ -67,6 +78,24 @@ export default function TransferScreen() {
 
   function onSave() {
     if (!ok) return;
+    if (asSpending) {
+      // Spending in the loan's budget that comes out of the bank and pays down the loan.
+      const categoryId = ensureDebtCategory({ debtKey: to!.key, name: to!.name, emoji: to!.emoji, categoryId: loanCat === NEW_CATEGORY ? undefined : loanCat });
+      if (existing) del(existing.id);
+      saveTxn({
+        date,
+        desc: `${to!.name} payment`,
+        categoryId,
+        accountId: from!.ref.type === 'account' ? from!.ref.id : '',
+        itemId: from!.ref.type === 'item' ? from!.ref.id : undefined,
+        amount: amount!,
+        direction: 'out',
+        paysDebt: to!.key,
+      });
+      tap('success');
+      router.back();
+      return;
+    }
     save({ id: existing?.id, kind, date, amount: amount!, from: from!.ref, to: to!.ref });
     tap('success');
     router.back();
@@ -218,11 +247,27 @@ export default function TransferScreen() {
             </View>
             {debtTarget && toAfter! < 0 && <Text style={styles.warn}>That’s more than you owe, so {to.name} would show a credit of {money(-toAfter!, { cents: true })}.</Text>}
             {fromAfter! < 0 && <Text style={styles.warn}>This would take {from.name} below $0.</Text>}
-            <Text style={styles.previewNote}>Doesn’t count as spending. The purchases already did.</Text>
+            <Text style={styles.previewNote}>
+              {asSpending
+                ? `Counts as spending in your ${loanCatName} budget. The month’s interest comes out first, so ${to.name} drops by a little less than the payment.`
+                : kind === 'card'
+                  ? 'Doesn’t count as spending. The purchases already did.'
+                  : 'Doesn’t count as spending.'}
+            </Text>
           </View>
         )}
         {mode === 'left' && amount !== undefined && amount <= 0 && to && (
           <Text style={[styles.warn, { marginTop: 14 }]}>That’s not lower than what you owe now ({money(to.value, { cents: true })}).</Text>
+        )}
+
+        {kind === 'loan' && (
+          <View style={styles.spendRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.spendTitle}>Count as spending</Text>
+              <Text style={styles.spendSub}>{spend ? `In your ${loanCatName} budget` : 'Only moves money to the loan'}</Text>
+            </View>
+            <Switch value={spend} onValueChange={setSpend} trackColor={{ true: colors.brand, false: colors.line }} />
+          </View>
         )}
 
         <Button label={existing ? 'Save changes' : kind === 'move' ? 'Move money' : 'Record payment'} onPress={onSave} style={{ marginTop: 22, opacity: ok ? 1 : 0.4 }} />
@@ -259,4 +304,7 @@ const styles = StyleSheet.create({
   pVal: { fontSize: 14, color: colors.sub },
   warn: { fontSize: 13, color: colors.warn, fontWeight: '600', marginTop: 8, lineHeight: 18 },
   previewNote: { fontSize: 12, color: colors.faint, marginTop: 8 },
+  spendRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginTop: 18 },
+  spendTitle: { fontSize: 16, fontWeight: '600', color: colors.ink },
+  spendSub: { fontSize: 13, color: colors.sub, marginTop: 2 },
 });

@@ -3,10 +3,11 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { Button, Chip, confirmAction, Tap } from '../components/ui';
+import { defaultDebtCategory, LoanPaymentFields, LoanPaymentSummary, NEW_CATEGORY, nextPayDate, usePayPlaces } from '../components/LoanPayment';
 import { RecurringRow } from '../components/RecurringBits';
 import { TransferList } from '../components/TransferList';
 import { assetGroups, debtGroups, groupMeta, isDebt, itemValue, retirementKinds } from '../lib/networth';
-import { uid } from '../lib/format';
+import { money, uid } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors, tc } from '../lib/theme';
 import { RetirementKind, WorthGroup } from '../lib/types';
@@ -56,11 +57,30 @@ export default function AssetEditor() {
   const [payment, setPayment] = useState(existing?.payment ? String(existing.payment) : '');
   const [inWorth, setInWorth] = useState(!existing?.hideFromNetWorth);
   const contrib = useStore((s) => (existing ? s.recurring.find((r) => r.contribTo === `item:${existing.id}`) : undefined));
+  const loanPay = useStore((s) => (existing ? s.recurring.find((r) => r.payDebt === `item:${existing.id}`) : undefined));
+  const categories = useStore((s) => s.categories);
+  const setupLoanPayment = useStore((s) => s.setupLoanPayment);
+  const setDebtDetails = useStore((s) => s.setDebtDetails);
+
+  // A new loan sets up its monthly payment on this same screen.
+  const { places, fallback } = usePayPlaces();
+  const [payOn, setPayOn] = useState(true);
+  const [fromKey, setFromKey] = useState<string | undefined>(fallback);
+  const [day, setDay] = useState(new Date().getDate());
+  const [auto, setAuto] = useState(true);
+  const [catPick, setCatPick] = useState<string | null>(null);
 
   const groups = owe ? debtGroups : assetGroups;
+  const isLoan = owe && group !== 'creditCard';
+  const catId = catPick ?? defaultDebtCategory(categories, existing ? `item:${existing.id}` : undefined, group);
+  const pay = num(payment);
+  const from = places.find((p) => p.ref.type + ':' + p.ref.id === fromKey);
+  const settingUp = !existing && isLoan && payOn;
+  const payOk = !settingUp || (pay !== undefined && pay > 0 && !!from);
   const v = num(value);
-  const ok = name.trim() !== '' && v !== undefined && v >= 0;
+  const nameOk = name.trim() !== '' && v !== undefined && v >= 0;
   const meta = groupMeta(group);
+  const ok = nameOk && payOk;
 
   function switchSide(debt: boolean) {
     setOwe(debt);
@@ -87,6 +107,22 @@ export default function AssetEditor() {
       payment: debt ? num(payment) : undefined,
       hideFromNetWorth: !inWorth,
     });
+    // A new loan's monthly payment: budget, bank, debt and net worth all from this one setup.
+    if (settingUp) {
+      const key = `item:${id}`;
+      setupLoanPayment({
+        debtKey: key,
+        name: name.trim(),
+        emoji: meta.emoji,
+        amount: pay!,
+        day,
+        from: from!.ref,
+        auto,
+        categoryId: catId === NEW_CATEGORY ? undefined : catId,
+        startTomorrow: true,
+      });
+      setDebtDetails({ type: 'item', id }, { dueDay: day });
+    }
     // A new 401(k)/IRA goes straight to setting up its paycheck contributions.
     if (!existing && retire) router.replace({ pathname: '/contrib', params: { key: `item:${id}` } });
     else router.back();
@@ -189,6 +225,62 @@ export default function AssetEditor() {
           </View>
         )}
 
+        {!existing && isLoan && (
+          <>
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.switchText}>Set up the monthly payment</Text>
+                <Text style={styles.help}>One setup: it comes out of your bank, counts in your budget, and pays down this loan.</Text>
+              </View>
+              <Switch value={payOn} onValueChange={setPayOn} trackColor={{ true: colors.brand, false: colors.line }} />
+            </View>
+            {payOn && (
+              <>
+                {pay === undefined && <Text style={[styles.help, { marginTop: 10 }]}>Enter the monthly payment above.</Text>}
+                <LoanPaymentFields
+                  loanName={name || meta.label}
+                  fromKey={fromKey}
+                  setFromKey={setFromKey}
+                  day={day}
+                  setDay={setDay}
+                  auto={auto}
+                  setAuto={setAuto}
+                  catId={catId}
+                  setCatId={setCatPick}
+                />
+                {pay !== undefined && pay > 0 && from && (
+                  <LoanPaymentSummary
+                    amount={money(pay, { cents: true })}
+                    day={day}
+                    fromName={from.name}
+                    loanName={name.trim() || 'this loan'}
+                    first={nextPayDate(day, (() => {
+                      const t = new Date();
+                      t.setDate(t.getDate() + 1);
+                      return t;
+                    })())}
+                    catName={catId === NEW_CATEGORY ? `new “${name.trim() || 'Loan'} payment”` : (categories.find((c) => c.id === catId)?.name ?? '')}
+                  />
+                )}
+              </>
+            )}
+          </>
+        )}
+        {existing && isLoan && (
+          <>
+            <Text style={styles.label}>Monthly payment</Text>
+            {loanPay ? (
+              <View style={styles.contribCard}>
+                <RecurringRow r={loanPay} first />
+              </View>
+            ) : (
+              <Tap onPress={() => router.push({ pathname: '/debt-autopay', params: { key: `item:${existing.id}` } })} style={[styles.payBtn, { marginTop: 0 }]}>
+                <Text style={styles.payText}>🔁  Set up the monthly payment</Text>
+              </Tap>
+            )}
+          </>
+        )}
+
         <View style={styles.switchRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.switchText}>Count toward net worth</Text>
@@ -225,7 +317,7 @@ export default function AssetEditor() {
           </>
         )}
 
-        <Button label={existing ? 'Save' : 'Add'} onPress={onSave} style={{ marginTop: 26, opacity: ok ? 1 : 0.4 }} />
+        <Button label={existing ? 'Save' : settingUp ? 'Add loan & payment' : 'Add'} onPress={onSave} style={{ marginTop: 26, opacity: ok ? 1 : 0.4 }} />
         {existing && (
           <Button
             label="Delete"

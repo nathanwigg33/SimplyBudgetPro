@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icon';
+import { defaultDebtCategory, NEW_CATEGORY } from '../components/LoanPayment';
 import { Button, Chip, confirmAction, Tap, tap } from '../components/ui';
 import { catDebtKeys, getDebts } from '../lib/debt';
 import { money, toISO, uid } from '../lib/format';
@@ -40,24 +41,38 @@ export default function DebtAutopay() {
     existing ? refKey(existing.to) : lastFrom && places.some((p) => refKey(p.ref) === refKey(lastFrom)) ? refKey(lastFrom) : places[0] && refKey(places[0].ref),
   );
   const [auto, setAuto] = useState(existing?.auto ?? true);
+  const [catPick, setCatPick] = useState<string | null>(null);
   if (!debt) return null;
 
   const from = places.find((p) => refKey(p.ref) === fromKey);
   const fixed = parseFloat(amt.replace(/[$,]/g, ''));
   const amount = mode === 'fixed' ? fixed : mode === 'min' ? Math.min(debt.min, debt.balance) : debt.balance;
   const ok = !!from && amount > 0 && !isNaN(amount);
-  const linked = s.categories.find((c) => catDebtKeys(c).includes(debt.key));
+  const catId = catPick ?? (existing && s.categories.some((c) => c.id === existing.categoryId) ? existing.categoryId : defaultDebtCategory(s.categories, debt.key, s.worthItems.find((i) => `item:${i.id}` === debt.key)?.group));
+  const catName = catId === NEW_CATEGORY ? `new “${debt.name} payment”` : (s.categories.find((c) => c.id === catId)?.name ?? '');
 
   function onSave() {
     if (!ok) return;
     const d = debt!;
-    let categoryId = linked?.id ?? '';
-    if (!card && !linked) {
-      // Loan payments are a monthly bill: they need a budget category that pays down this loan.
-      categoryId = uid();
-      s.saveCategory({ id: categoryId, name: `${d.name} payment`, type: 'debt', budget: Math.round(amount), emoji: d.emoji });
-      s.linkCategory(categoryId, d.key);
+    if (!card) {
+      // Loans: one setup covers the budget, the bank, the debt and net worth.
+      s.setupLoanPayment({
+        debtKey: d.key,
+        name: d.name,
+        emoji: d.emoji,
+        amount,
+        day,
+        from: from!.ref,
+        auto,
+        categoryId: catId === NEW_CATEGORY ? undefined : catId,
+        recurringId: existing?.id,
+      });
+      if (!d.dueDay) s.setDebtDetails(d.ref, { dueDay: day });
+      tap('success');
+      router.back();
+      return;
     }
+    const categoryId = s.categories.find((c) => catDebtKeys(c).includes(d.key))?.id ?? '';
     s.saveRecurring({
       id: existing?.id,
       desc: `${d.name} payment`,
@@ -126,6 +141,20 @@ export default function DebtAutopay() {
           ))}
         </View>
 
+        {!card && (
+          <>
+            <Text style={styles.label}>Counts in this budget</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
+              {s.categories
+                .filter((c) => c.type === 'debt')
+                .map((c) => (
+                  <Chip key={c.id} label={`${c.emoji} ${c.name}`} active={catId === c.id} onPress={() => setCatPick(c.id)} color={colors.brand} />
+                ))}
+              <Chip label={`＋ New: ${debt.name} payment`} active={catId === NEW_CATEGORY} onPress={() => setCatPick(NEW_CATEGORY)} color={colors.brand} />
+            </View>
+          </>
+        )}
+
         <Text style={styles.label}>Day of the month</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
           {DAYS.map((d) => (
@@ -158,7 +187,7 @@ export default function DebtAutopay() {
             <Text style={styles.summaryNote}>
               {card
                 ? 'Card payments move money, so they don’t count as spending. Your purchases already did.'
-                : `Counts as a bill in your budget${linked ? ` under ${linked.name}` : ` (we’ll add a “${debt.name} payment” category)`}. The month’s interest comes out first, then the rest lowers the loan.`}
+                : `Counts as spending in your ${catName} budget, lowers ${from!.name}, and pays down ${debt.name} on your Debt tab and net worth. The month’s interest comes out first, then the rest lowers the loan.`}
             </Text>
           </View>
         )}
