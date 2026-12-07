@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon';
 import { AutopayGuard, defaultDebtCategory, NEW_CATEGORY, useLoggedIds } from '../components/LoanPayment';
 import { monthAutopay } from '../lib/recurring';
 import { Button, Chip, confirmAction, Tap, tap } from '../components/ui';
-import { money, toISO } from '../lib/format';
+import { fromISO, money, shortDate, toISO } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
 import { getDebts } from '../lib/debt';
@@ -87,6 +87,12 @@ export default function TransferScreen() {
     setMode('paid');
     setAmt('');
   }
+
+  const shiftDate = (n: number) => {
+    const d = fromISO(date);
+    d.setDate(d.getDate() + n);
+    setDate(toISO(d));
+  };
 
   function onSave() {
     if (!ok) return;
@@ -231,11 +237,25 @@ export default function TransferScreen() {
         )}
 
         <Text style={styles.label}>When</Text>
-        <View style={{ flexDirection: 'row' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
           <Chip label="Today" active={date === today} onPress={() => setDate(today)} color={colors.ink} />
           <Chip label="Yesterday" active={date === yesterday} onPress={() => setDate(yesterday)} color={colors.ink} />
-          {date !== today && date !== yesterday && <Chip label={date} active onPress={() => {}} color={colors.ink} />}
+          {/* Any day, earlier or later, like adding a transaction */}
+          <View style={styles.stepper}>
+            <Tap onPress={() => shiftDate(-1)} hitSlop={8} style={styles.stepBtn} accessibilityLabel="Day before">
+              <Icon name="back" size={16} color={colors.ink} strokeWidth={2.4} />
+            </Tap>
+            <Text style={styles.stepText}>{shortDate(date)}</Text>
+            <Tap onPress={() => shiftDate(1)} hitSlop={8} style={styles.stepBtn} accessibilityLabel="Day after">
+              <Icon name="chevron" size={16} color={colors.ink} strokeWidth={2.4} />
+            </Tap>
+          </View>
         </View>
+        {date > today && (
+          <Text style={styles.futureNote}>
+            Dated {shortDate(date)}. Your balances change as soon as you save it, and it counts in {fromISO(date).toLocaleDateString(undefined, { month: 'long' })}’s budget.
+          </Text>
+        )}
 
         {to && from && amount !== undefined && amount > 0 && (
           <View style={styles.preview}>
@@ -320,6 +340,10 @@ const styles = StyleSheet.create({
   pVal: { fontSize: 14, color: colors.sub },
   warn: { fontSize: 13, color: colors.warn, fontWeight: '600', marginTop: 8, lineHeight: 18 },
   previewNote: { fontSize: 12, color: colors.faint, marginTop: 8 },
+  stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 999, borderWidth: 1, borderColor: colors.line, marginBottom: 8, paddingHorizontal: 4 },
+  stepBtn: { width: 30, height: 36, alignItems: 'center', justifyContent: 'center' },
+  stepText: { fontSize: 14, fontWeight: '700', color: colors.ink, minWidth: 54, textAlign: 'center' },
+  futureNote: { fontSize: 13, color: colors.sub, marginTop: 2, marginLeft: 4 },
   spendRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginTop: 18 },
   spendTitle: { fontSize: 16, fontWeight: '600', color: colors.ink },
   spendSub: { fontSize: 13, color: colors.sub, marginTop: 2 },
