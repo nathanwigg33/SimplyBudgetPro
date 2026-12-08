@@ -7,7 +7,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
 import { Tap } from '../../components/ui';
-import { DESTINATIONS, MAX_FAVORITES } from '../../lib/nav';
+import { DESTINATIONS, MAX_FAVORITES, splitBar } from '../../lib/nav';
 import { useStore } from '../../lib/store';
 import { colors, scheme } from '../../lib/theme';
 
@@ -32,22 +32,11 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
     );
   };
   const onMore = !favs.includes(current ?? '');
-  // Three spots left of the +, two on the right (plus More). The right side fills first, so an
-  // open spot shows up on the left as "Add", keeping the bar balanced.
-  const right = favs.slice(Math.max(0, favs.length - 2));
-  const left = favs.slice(0, Math.max(0, favs.length - 2));
-  const open = Math.max(0, 3 - left.length);
+  // Spread evenly around the + (More counts on the right). Fewer tabs just means a simpler bar.
+  const { left, right } = splitBar(favs);
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
       {left.map(item)}
-      {Array.from({ length: open }, (_, i) => (
-        <Tap key={`open-${i}`} style={styles.item} onPress={() => router.push({ pathname: '/more', params: { edit: '1' } })} accessibilityLabel="Add a tab to the bar">
-          <View style={styles.openSlot}>
-            <Text style={styles.openPlus}>＋</Text>
-          </View>
-          <Text style={styles.label}>Add</Text>
-        </Tap>
-      ))}
       <Tap onPress={() => router.push('/add')} style={styles.plusWrap} accessibilityLabel="Add transaction">
         <LinearGradient colors={[colors.heroA, colors.heroC]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.plus}>
           <Text style={styles.plusText}>+</Text>
@@ -81,8 +70,6 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  openSlot: { width: 24, height: 24, borderRadius: 7, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.faint, alignItems: 'center', justifyContent: 'center' },
-  openPlus: { fontSize: 13, lineHeight: 15, color: colors.faint, fontWeight: '700' },
   bar: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -17,3 +17,21 @@ export const DESTINATIONS: { key: string; label: string; title?: string; icon: I
 /** Three tabs left of the + and two on the right beside More, so the bar is symmetrical. */
 export const MAX_FAVORITES = 5;
 export const DEFAULT_FAVORITES = ['index', 'budget', 'worth', 'debt'];
+
+/**
+ * Where your tabs sit around the + button, spread evenly with More on the right:
+ * 1 tab → Home · + · More; 2 → Home · + · Budget · More; 5 → three · + · two · More.
+ */
+export function splitBar<T>(favs: T[]) {
+  const nLeft = Math.floor((favs.length + 1) / 2);
+  return { left: favs.slice(0, nLeft), right: favs.slice(nLeft) };
+}
+
+/** Move the tab at `i` one spot left (-1) or right (+1). */
+export function moveTab(favs: string[], i: number, dir: -1 | 1) {
+  const j = i + dir;
+  if (j < 0 || j >= favs.length) return favs;
+  const next = [...favs];
+  [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}
