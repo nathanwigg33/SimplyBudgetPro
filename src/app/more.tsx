@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../components/Icon';
@@ -11,7 +11,8 @@ import { colors, tc } from '../lib/theme';
 export default function More() {
   const favorites = useStore((s) => s.navFavorites);
   const setFavorites = useStore((s) => s.setNavFavorites);
-  const [editing, setEditing] = useState(false);
+  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const [editing, setEditing] = useState(edit === '1');
   const [note, setNote] = useState('');
 
   function go(path: string) {
@@ -26,9 +27,10 @@ export default function More() {
       setFavorites(favorites.filter((k) => k !== key));
     } else {
       if (favorites.length >= MAX_FAVORITES) return setNote(`Your bar holds ${MAX_FAVORITES}. Unstar one first.`);
-      // Keep the bar in the same order as this list.
-      const next = [...favorites, key];
-      setFavorites(DESTINATIONS.map((d) => d.key).filter((k) => next.includes(k)));
+      // A new tab takes the open spot left of the +; the two right of it stay where they are.
+      const next = [...favorites];
+      next.splice(Math.max(0, next.length - 2), 0, key);
+      setFavorites(next);
     }
     tap();
   }
@@ -47,7 +49,7 @@ export default function More() {
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 50 }}>
         {editing && (
           <Text style={styles.hint}>
-            Tap ★ to choose up to {MAX_FAVORITES} tabs for the bottom bar. Everything else stays here.
+            Tap ★ to choose up to {MAX_FAVORITES} tabs for the bottom bar: 3 left of the + and 2 on the right. Everything else stays here.
           </Text>
         )}
         <View style={styles.card}>

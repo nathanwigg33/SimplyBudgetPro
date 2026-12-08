@@ -14,5 +14,6 @@ export const DESTINATIONS: { key: string; label: string; title?: string; icon: I
   { key: 'recurring', label: 'Bills & paychecks', icon: 'activity', emoji: '🔁', path: '/recurring', tab: false, blurb: 'Recurring bills, paychecks, contributions' },
 ];
 
-export const MAX_FAVORITES = 4;
+/** Three tabs left of the + and two on the right beside More, so the bar is symmetrical. */
+export const MAX_FAVORITES = 5;
 export const DEFAULT_FAVORITES = ['index', 'budget', 'worth', 'debt'];
