@@ -6,7 +6,7 @@ import { goalStatus, GoalStatus, perMonth } from '../lib/goals';
 import { useStore } from '../lib/store';
 import { colors, tc } from '../lib/theme';
 import { Goal } from '../lib/types';
-import { Tap } from './ui';
+import { Ring, Tap } from './ui';
 
 const monthYear = (ym: string) => fromISO(`${ym.slice(0, 7)}-01`).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 
@@ -70,4 +70,49 @@ const styles = StyleSheet.create({
   saved: { fontWeight: '800', color: colors.ink },
   track: { height: 10, borderRadius: 5, backgroundColor: colors.track, overflow: 'hidden', marginTop: 12 },
   line: { fontSize: 13, color: colors.sub, marginTop: 8, fontWeight: '600' },
+});
+
+/** A square tile for the Goals grid: a ring in the goal's color with its emoji in the middle. */
+export function GoalTile({ g }: { g: Goal }) {
+  const { st, autoMonthly } = useGoalStatus(g);
+  const c = tc(g.color);
+  const chip = st.done
+    ? { text: '🎉 Done', fg: colors.good, bg: colors.goodBg }
+    : st.behind
+      ? { text: 'Behind', fg: colors.warn, bg: colors.warnBg }
+      : autoMonthly > 0
+        ? { text: 'On track', fg: colors.good, bg: colors.goodBg }
+        : g.by
+          ? { text: `by ${fromISO(g.by).toLocaleDateString(undefined, { month: 'short', year: '2-digit' })}`, fg: c, bg: c + '1F' }
+          : { text: `${money(st.left)} to go`, fg: colors.sub, bg: colors.track };
+  return (
+    <Tap onPress={() => router.push({ pathname: '/goal', params: { id: g.id } })} style={tile.card} accessibilityLabel={`${g.name} goal`}>
+      <Ring pct={st.pct} size={88} stroke={9} track={c + '22'} from={st.done ? colors.good : c} to={st.done ? colors.good : c}>
+        <Text style={{ fontSize: 30 }}>{g.emoji}</Text>
+      </Ring>
+      <Text style={tile.name} numberOfLines={1}>
+        {g.name}
+      </Text>
+      <Text style={tile.saved} numberOfLines={1}>
+        {money(st.saved)}
+        <Text style={tile.of}> / {money(g.target)}</Text>
+      </Text>
+      <View style={tile.foot}>
+        <Text style={[tile.pct, { color: st.done ? colors.good : c }]}>{Math.round(st.pct * 100)}%</Text>
+        <Text style={[tile.chip, { color: chip.fg, backgroundColor: chip.bg }]} numberOfLines={1}>
+          {chip.text}
+        </Text>
+      </View>
+    </Tap>
+  );
+}
+
+const tile = StyleSheet.create({
+  card: { width: '48%', flexGrow: 1, backgroundColor: colors.card, borderRadius: 24, paddingVertical: 18, paddingHorizontal: 12, alignItems: 'center' },
+  name: { fontSize: 15, fontWeight: '800', color: colors.ink, marginTop: 12 },
+  saved: { fontSize: 14, fontWeight: '800', color: colors.ink, marginTop: 2 },
+  of: { fontSize: 12, fontWeight: '500', color: colors.faint },
+  foot: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 10 },
+  pct: { fontSize: 13, fontWeight: '800' },
+  chip: { fontSize: 11, fontWeight: '800', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' },
 });

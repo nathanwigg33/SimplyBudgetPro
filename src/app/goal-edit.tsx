@@ -31,7 +31,8 @@ export default function GoalEdit() {
 
   const [name, setName] = useState(existing?.name ?? '');
   const [emoji, setEmoji] = useState(existing?.emoji ?? '🎯');
-  const [color, setColor] = useState(existing?.color ?? GOAL_COLORS[0]);
+  // New goals take the next color, so the grid isn't all one color.
+  const [color, setColor] = useState(existing?.color ?? GOAL_COLORS[s.goals.length % GOAL_COLORS.length]);
   const [target, setTarget] = useState(existing ? String(existing.target) : '');
   const [hasDate, setHasDate] = useState(!!existing?.by);
   const [by, setBy] = useState(existing?.by ?? toISO(new Date(new Date().getFullYear(), new Date().getMonth() + 6, 1)));
