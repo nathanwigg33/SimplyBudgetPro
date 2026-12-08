@@ -34,7 +34,8 @@ export default function Worth() {
   const transfers = useStore((s) => s.transfers);
   const snapshots = useStore((s) => s.snapshots);
 
-  const lines = useMemo(() => worthLines(accounts, items, txns, transfers), [accounts, items, txns, transfers]);
+  const goals = useStore((s) => s.goals);
+  const lines = useMemo(() => worthLines(accounts, items, txns, transfers, goals), [accounts, items, txns, transfers, goals]);
   const sum = useMemo(() => summarize(lines), [lines]);
   const missing = accounts.filter((a) => !accountHasBalance(a));
 
@@ -54,7 +55,8 @@ export default function Worth() {
   const empty = lines.length === 0;
 
   function open(l: WorthLine) {
-    if (l.accountId) router.push({ pathname: '/account', params: { id: l.accountId } });
+    if (l.goalId) router.push({ pathname: '/goal', params: { id: l.goalId } });
+    else if (l.accountId) router.push({ pathname: '/account', params: { id: l.accountId } });
     else router.push({ pathname: '/asset', params: { id: l.item!.id } });
   }
 
@@ -63,7 +65,14 @@ export default function Worth() {
     const stale = l.updated ? daysSince(l.updated) : 0;
     const rk = l.item?.retirementKind ? retirementKinds.find((r) => r.k === l.item!.retirementKind)?.label : undefined;
     const acctKind = l.accountId ? accountKinds.find((k) => k.k === accounts.find((a) => a.id === l.accountId)?.kind) : undefined;
-    const sub = l.accountId
+    // Goals that follow this account, so you can see what its money is for.
+    const ref = l.accountId ? `account:${l.accountId}` : l.item ? `item:${l.item.id}` : undefined;
+    const holds = ref ? goals.filter((g) => !g.archived && g.mode === 'account' && g.linked && `${g.linked.type}:${g.linked.id}` === ref) : [];
+    const sub = l.goalId
+      ? 'Savings goal · its own total'
+      : holds.length
+        ? `Holds ${holds.map((g) => `${g.emoji} ${g.name}`).join(', ')}`
+        : l.accountId
       ? `${acctKind?.label ?? 'Account'} · updates as you log`
       : stale > 30
         ? `${rk ? `${rk} · ` : ''}${stale} days old · tap to update`
@@ -71,10 +80,10 @@ export default function Worth() {
     return (
       <Tap key={l.key} onPress={() => open(l)} style={[styles.row, i > 0 && styles.divider]}>
         <View style={[{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 6 }, l.excluded && { opacity: 0.45 }]}>
-        <EmojiBadge emoji={acctKind?.emoji ?? m.emoji} tint={tint(m.color)} size={38} />
+        <EmojiBadge emoji={l.goalId ? (goals.find((g) => g.id === l.goalId)?.emoji ?? '🎯') : (acctKind?.emoji ?? m.emoji)} tint={tint(m.color)} size={38} />
         <View style={{ flex: 1, marginLeft: 12 }}>
           <Text style={styles.rowTitle} numberOfLines={1}>
-            {l.name}
+            {l.goalId ? l.name.replace(/^\S+\s/, '') : l.name}
           </Text>
           <Text style={[styles.rowSub, stale > 30 && !l.excluded && { color: colors.warn }]} numberOfLines={1}>
             {l.excluded ? 'Not counted in net worth' : sub}

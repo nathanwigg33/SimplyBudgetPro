@@ -84,14 +84,15 @@ export default function ReviewTab() {
   const worthItems = useStore((s) => s.worthItems);
   const snapshots = useStore((s) => s.snapshots);
   const warnAt = useStore((s) => s.warnAt);
+  const goals = useStore((s) => s.goals);
 
   const current = monthKey(new Date());
   const [month, setMonth] = useState(current);
   const [allCats, setAllCats] = useState(false);
   const earliest = useMemo(() => firstMonth({ txns, snapshots }), [txns, snapshots]);
   const r = useMemo(
-    () => monthReview(month, { categories, txns, transfers, accounts, worthItems, snapshots, warnAt }),
-    [month, categories, txns, transfers, accounts, worthItems, snapshots, warnAt],
+    () => monthReview(month, { categories, txns, transfers, accounts, worthItems, snapshots, warnAt, goals }),
+    [month, categories, txns, transfers, accounts, worthItems, snapshots, warnAt, goals],
   );
   const { s, worth } = r;
   const canBack = month > earliest;
@@ -277,6 +278,17 @@ export default function ReviewTab() {
                   valueColor={C.retire}
                 />
               )}
+              {r.goals.map(({ g, amount }) => (
+                <Row
+                  key={g.id}
+                  emoji={g.emoji}
+                  tint={tint(C.saved)}
+                  label={g.name}
+                  note={amount >= 0 ? 'Added to this goal' : 'Taken out of this goal'}
+                  value={`${amount >= 0 ? '+' : '−'}${money(Math.abs(amount))}`}
+                  valueColor={amount >= 0 ? colors.good : colors.sub}
+                />
+              ))}
             </Section>
 
             {/* Debt */}

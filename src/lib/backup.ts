@@ -19,6 +19,7 @@ export function makeBackup() {
     worthItems: s.worthItems,
     transfers: s.transfers,
     recurring: s.recurring,
+    goals: s.goals,
     debtPlan: s.debtPlan,
     navFavorites: s.navFavorites,
     snapshots: s.snapshots,
@@ -48,6 +49,7 @@ export function parseBackup(text: string) {
     worthItems?: any[];
     transfers?: any[];
     recurring?: any[];
+    goals?: any[];
     debtPlan?: any;
     snapshots?: any[];
     retirement?: any;

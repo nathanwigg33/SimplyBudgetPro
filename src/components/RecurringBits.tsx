@@ -30,7 +30,9 @@ export function RecurringRow({ r, first }: { r: Recurring; first?: boolean }) {
   return (
     <Tap
       onPress={() =>
-        r.contribTo
+        r.goalId
+          ? router.push({ pathname: '/goal-edit', params: { id: r.goalId } })
+          : r.contribTo
           ? router.push({ pathname: '/contrib', params: { key: r.contribTo } })
           : r.payDebt
             ? router.push({ pathname: '/debt-autopay', params: { key: r.payDebt } })

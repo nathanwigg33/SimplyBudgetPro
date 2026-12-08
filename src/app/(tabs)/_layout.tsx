@@ -62,6 +62,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="worth" />
       <Tabs.Screen name="debt" />
       <Tabs.Screen name="retirement" />
+      <Tabs.Screen name="goals" />
       <Tabs.Screen name="review" />
       <Tabs.Screen name="year" />
       <Tabs.Screen name="settings" />

@@ -73,6 +73,9 @@ export default function RootLayout() {
           <Stack.Screen name="debt-autopay" options={{ presentation: 'modal' }} />
           <Stack.Screen name="contrib" options={{ presentation: 'modal' }} />
           <Stack.Screen name="more" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="goal" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="goal-edit" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="goal-move" options={{ presentation: 'modal' }} />
         </Stack>
       )}
     </SafeAreaProvider>

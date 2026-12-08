@@ -43,6 +43,11 @@ export interface Txn {
   debtPrincipal?: number;
   /** A retirement contribution: adds this amount (plus `match` from the employer) to this Worth tab item. */
   toItem?: string;
+  /** Money moved into this budget account (a savings goal deposit into, say, Ally). */
+  toAccount?: string;
+  /** Part of a savings goal: 'in' adds to the goal, 'out' takes money back out. */
+  goalId?: string;
+  goalMove?: 'in' | 'out';
   match?: number;
 }
 
@@ -158,6 +163,8 @@ export interface Recurring {
   payMode?: 'min' | 'fixed' | 'full';
   /** Retirement contribution taken out of your paycheck into this Worth tab item ("item:id"). */
   contribTo?: string;
+  /** Automatic savings goal contribution: moves `amount` from `to` into this goal. */
+  goalId?: string;
   /** Employer match added each time (not your money, so not in your budget). */
   match?: number;
   /** Most the employer adds in a calendar year; the match stops once reached and starts again Jan 1. */
@@ -173,4 +180,26 @@ export interface DebtPlan {
   startedAt?: string; // YYYY-MM-DD the tracker started
   start: Record<string, number>; // each debt's balance when first tracked (key = "account:id" / "item:id")
   celebrated: string[]; // debts whose payoff was already celebrated
+}
+
+/** A savings goal: "Emergency fund $10,000", "Vacation $2,000 by June". */
+export interface Goal {
+  id: string;
+  name: string;
+  emoji: string;
+  color: string;
+  target: number;
+  /** Optional target date (YYYY-MM-DD). */
+  by?: string;
+  /** 'account': progress is an account's balance (or part of it). 'own': the goal keeps its own total. */
+  mode: 'account' | 'own';
+  linked?: MoneyRef;
+  /** For 'account' goals: the % of the account's balance that counts toward this goal (default 100). */
+  share?: number;
+  /** Money put toward it counts as savings in this budget category. */
+  countInBudget: boolean;
+  categoryId?: string;
+  createdAt: number;
+  celebrated?: boolean;
+  archived?: boolean;
 }

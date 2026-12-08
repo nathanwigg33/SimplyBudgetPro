@@ -15,6 +15,7 @@ export interface SyncDoc {
   worthItems: { id: string }[];
   transfers?: { id: string }[];
   recurring?: { id: string }[];
+  goals?: { id: string }[];
   debtPlan?: unknown;
   navFavorites?: unknown;
   snapshots: { date: string }[];
@@ -28,6 +29,7 @@ const LISTS: { k: keyof SyncDoc; key: string }[] = [
   { k: 'worthItems', key: 'id' },
   { k: 'transfers', key: 'id' },
   { k: 'recurring', key: 'id' },
+  { k: 'goals', key: 'id' },
   { k: 'snapshots', key: 'date' },
 ];
 const SCALARS: (keyof SyncDoc)[] = ['onboarded', 'name', 'warnAt', 'retirement', 'debtPlan', 'navFavorites'];

@@ -25,7 +25,7 @@ export interface YearMonth {
 export function yearReview(year: number, d: ReviewInput, now = new Date()) {
   const cur = monthKey(now);
   const keys = Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`);
-  const live = worthSummary(worthLines(d.accounts, d.worthItems, d.txns, d.transfers)).net;
+  const live = worthSummary(worthLines(d.accounts, d.worthItems, d.txns, d.transfers, d.goals)).net;
   const sums = keys.map((k) => calcSummary(k, d.categories, d.txns, d.warnAt, now));
 
   const months: YearMonth[] = keys.map((k, i) => {

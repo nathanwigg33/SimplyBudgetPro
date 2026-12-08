@@ -7,7 +7,8 @@ import { starterAccounts, starterCategories } from './seed';
 import { catDebtKeys, getDebts } from './debt';
 import { DEFAULT_FAVORITES } from './nav';
 import { dueDates, splitAmount, txnId } from './recurring';
-import { Account, Category, DebtPlan, MoneyRef, Recurring, RetirementPlan, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
+import { goalTxn } from './goals';
+import { Account, Category, DebtPlan, Goal, MoneyRef, Recurring, RetirementPlan, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
 
 interface State {
   onboarded: boolean; // false until the person finishes setup (or restores a backup)
@@ -21,6 +22,7 @@ interface State {
   worthItems: WorthItem[];
   transfers: Transfer[];
   recurring: Recurring[];
+  goals: Goal[];
   debtPlan: DebtPlan;
   /** Tabs pinned to the bottom bar (up to 4), in order. */
   navFavorites: string[];
@@ -51,6 +53,11 @@ interface State {
   runRecurring: (today: string) => number;
   setDebtPlan: (p: Partial<DebtPlan>) => void;
   setNavFavorites: (keys: string[]) => void;
+  saveGoal: (g: Omit<Goal, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => string;
+  /** Removes a goal and its automatic contributions (its past deposits stay in your history). */
+  deleteGoal: (id: string) => void;
+  /** Money into a goal (from `other`) or back out of it (to `other`). */
+  moveGoalMoney: (goalId: string, move: 'in' | 'out', other: MoneyRef, amount: number, date?: string) => void;
   /**
    * The budget category a loan's payments count in: the given one (linked to the loan if it
    * isn't yet), the one already linked, or a new "<loan> payment" category. Returns its id.
@@ -88,6 +95,7 @@ interface State {
     worthItems?: WorthItem[];
     transfers?: Transfer[];
     recurring?: Recurring[];
+    goals?: Goal[];
     debtPlan?: DebtPlan;
     navFavorites?: string[];
     snapshots?: WorthSnapshot[];
@@ -112,6 +120,7 @@ const blank = () => ({
   worthItems: [] as WorthItem[],
   transfers: [] as Transfer[],
   recurring: [] as Recurring[],
+  goals: [] as Goal[],
   debtPlan: { strategy: 'avalanche', extra: 0, start: {}, celebrated: [] } as DebtPlan,
   navFavorites: DEFAULT_FAVORITES,
   snapshots: [] as WorthSnapshot[],
@@ -182,6 +191,22 @@ export const useStore = create<State>()(
         set((s) => ({ recurring: s.recurring.map((x) => (x.id === id ? { ...x, lastDone: !x.lastDone || date > x.lastDone ? date : x.lastDone } : x)) })),
       setDebtPlan: (p) => set((s) => ({ debtPlan: { ...s.debtPlan, ...p } })),
       setNavFavorites: (keys) => set({ navFavorites: keys }),
+      saveGoal: (g) => {
+        const id = g.id ?? uid();
+        set((s) => {
+          const old = s.goals.find((x) => x.id === id);
+          const next: Goal = { ...(old ?? {}), ...g, id, createdAt: old?.createdAt ?? g.createdAt ?? Date.now() } as Goal;
+          return { goals: old ? s.goals.map((x) => (x.id === id ? next : x)) : [...s.goals, next] };
+        });
+        return id;
+      },
+      deleteGoal: (id) => set((s) => ({ goals: s.goals.filter((g) => g.id !== id), recurring: s.recurring.filter((r) => r.goalId !== id) })),
+      moveGoalMoney: (goalId, move, other, amount, date) => {
+        const g = get().goals.find((x) => x.id === goalId);
+        if (!g || !(amount > 0)) return;
+        const t = goalTxn(g, move, other, amount, date);
+        set((s) => ({ txns: [...s.txns, t] }));
+      },
       ensureDebtCategory: ({ debtKey, name, emoji, amount, categoryId }) => {
         const st = get();
         const linked = st.categories.find((c) => catDebtKeys(c).includes(debtKey));
@@ -302,6 +327,7 @@ export const useStore = create<State>()(
           worthItems: d.worthItems ?? [],
           transfers: d.transfers ?? [],
           recurring: d.recurring ?? [],
+          goals: d.goals ?? [],
           debtPlan: d.debtPlan ?? s.debtPlan,
           navFavorites: d.navFavorites ?? s.navFavorites,
           snapshots: d.snapshots ?? [],
@@ -331,7 +357,7 @@ export const useStore = create<State>()(
  */
 function recordSnapshot(s: State) {
   if (!s.hydrated) return;
-  const lines = worthLines(s.accounts, s.worthItems, s.txns, s.transfers);
+  const lines = worthLines(s.accounts, s.worthItems, s.txns, s.transfers, s.goals);
   const last = s.snapshots[s.snapshots.length - 1];
   if (lines.length === 0 && !last) return;
   const { assets, debts } = summarize(lines);
@@ -382,7 +408,7 @@ function linkDebt(s: Pick<State, 'categories' | 'accounts' | 'worthItems' | 'txn
   return { ...t, paysDebt: key, debtPrincipal: principal };
 }
 
-type Ledger = Pick<State, 'categories' | 'accounts' | 'worthItems' | 'txns' | 'transfers'>;
+type Ledger = Pick<State, 'categories' | 'accounts' | 'worthItems' | 'txns' | 'transfers'> & { goals?: Goal[] };
 
 /** The amount an automatic debt payment will be on a given day (minimum or full balance change as the debt shrinks). */
 /** Drop automatic contributions and debt payments whose 401(k), loan or card no longer exists. */
@@ -425,6 +451,14 @@ function applyOccurrence(s: Ledger, r: Recurring, date: string, amount?: number)
     if (!d || amt <= 0.005) return { txns: s.txns, transfers: s.transfers }; // nothing owed: skip quietly
     const t: Transfer = { id, kind: d.kind === 'Credit card' ? 'card' : 'loan', date, createdAt: Date.now(), amount: amt, from: r.to, to: d.ref, note: r.desc };
     return { txns: s.txns, transfers: [...s.transfers.filter((x) => x.id !== id), t] };
+  }
+  if (r.goalId) {
+    // A savings goal's automatic contribution: from `to` into the goal.
+    const g = s.goals?.find((x) => x.id === r.goalId);
+    const id = `rec-${r.id}-${date}`;
+    if (!g) return { txns: s.txns, transfers: s.transfers };
+    const t = goalTxn(g, 'in', r.to, amount ?? r.amount, date, { id, recurringId: r.id, desc: r.desc || g.name });
+    return { txns: [...s.txns.filter((x) => x.id !== id), t], transfers: s.transfers };
   }
   if (r.contribTo) {
     // Came out of your paycheck: count it as pay you earned and as money saved, so left-to-spend is unchanged.

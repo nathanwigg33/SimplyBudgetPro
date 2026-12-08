@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { TxnRow } from '../../components/TxnRow';
 import { DebtDueList } from '../../components/DebtDue';
+import { GoalCard } from '../../components/GoalCard';
 import { Icon } from '../../components/Icon';
 import { DueList, RecurringRow } from '../../components/RecurringBits';
 import { Bar, Card, EmojiBadge, Pill, Ring, SectionTitle, Tap } from '../../components/ui';
@@ -18,6 +19,8 @@ import { useSummary } from '../../lib/useSummary';
 export default function Home() {
   const insets = useSafeAreaInsets();
   const name = useStore((s) => s.name);
+  const allGoals = useStore((s) => s.goals);
+  const homeGoals = allGoals.filter((g) => !g.archived).slice(0, 3);
   const accounts = useStore((s) => s.accounts);
   const recurring = useStore((s) => s.recurring);
   const weekOut = new Date();
@@ -249,6 +252,24 @@ export default function Home() {
                 </View>
               ))}
             </Card>
+          </>
+        )}
+
+        {/* Savings goals */}
+        {homeGoals.length > 0 && (
+          <>
+            <SectionTitle
+              right={
+                <Tap onPress={() => router.navigate('/goals')}>
+                  <Text style={styles.link}>See all</Text>
+                </Tap>
+              }
+            >
+              Goals
+            </SectionTitle>
+            {homeGoals.map((g) => (
+              <GoalCard key={g.id} g={g} compact />
+            ))}
           </>
         )}
 

@@ -1,4 +1,4 @@
-import { Account, AssetGroup, DebtGroup, MoneyRef, RetirementKind, RetirementPlan, Transfer, Txn, WorthGroup, WorthItem } from './types';
+import { Account, AssetGroup, DebtGroup, Goal, MoneyRef, RetirementKind, RetirementPlan, Transfer, Txn, WorthGroup, WorthItem } from './types';
 import { tc } from './theme';
 
 export type Access = 'now' | 'soon' | 'locked';
@@ -104,6 +104,11 @@ export function accountBalance(a: Account, txns: Txn[], transfers: Transfer[] = 
     b += accountIsDebt(a) ? -inflow : inflow;
   }
   b += transferDelta({ type: 'account', id: a.id }, accountIsDebt(a), a.balanceSetAt, transfers);
+  // Money moved into this account by a transaction elsewhere (a savings goal deposit).
+  for (const t of txns) {
+    if (t.toAccount !== a.id || seen?.has(t.id) || (t.createdAt ?? 0) <= (a.balanceSetAt ?? 0)) continue;
+    b += accountIsDebt(a) ? -t.amount : t.amount;
+  }
   // Card payments logged in a category linked to this card (paid from another account).
   for (const t of txns) {
     if (t.paysDebt !== `account:${a.id}` || seen?.has(t.id) || (t.createdAt ?? 0) <= (a.balanceSetAt ?? 0)) continue;
@@ -123,9 +128,11 @@ export interface WorthLine {
   updated?: string;
   /** Switched off with "Count toward net worth": listed, but not in any total. */
   excluded?: boolean;
+  /** A savings goal that keeps its own total (its money left your bank, so it's counted here). */
+  goalId?: string;
 }
 
-export function worthLines(accounts: Account[], items: WorthItem[], txns: Txn[], transfers: Transfer[] = []): WorthLine[] {
+export function worthLines(accounts: Account[], items: WorthItem[], txns: Txn[], transfers: Transfer[] = [], goals: Goal[] = []): WorthLine[] {
   const fromAccounts: WorthLine[] = accounts
     .filter((a) => accountHasBalance(a))
     .map((a) => ({
@@ -147,7 +154,16 @@ export function worthLines(accounts: Account[], items: WorthItem[], txns: Txn[],
     updated: i.updated,
     excluded: !!i.hideFromNetWorth,
   }));
-  return [...fromAccounts, ...fromItems];
+  // Goals with their own total: what's in them (money that left your bank for them).
+  const fromGoals: WorthLine[] = goals
+    .filter((g) => g.mode === 'own')
+    .map((g) => {
+      let v = 0;
+      for (const t of txns) if (t.goalId === g.id) v += t.goalMove === 'out' ? -t.amount : t.amount;
+      return { key: `g:${g.id}`, name: `${g.emoji} ${g.name}`, value: Math.round(v * 100) / 100, debt: false, group: 'cash' as WorthGroup, goalId: g.id };
+    })
+    .filter((l) => Math.abs(l.value) > 0.005);
+  return [...fromAccounts, ...fromItems, ...fromGoals];
 }
 
 export function summarize(lines: WorthLine[]) {

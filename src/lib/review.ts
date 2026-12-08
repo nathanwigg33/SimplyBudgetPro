@@ -1,7 +1,7 @@
 import { summarize as calcSummary } from './calc';
 import { monthKey, shiftMonth } from './format';
 import { isDebt, summarize as worthSummary, worthLines } from './networth';
-import { Account, Category, MoneyRef, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
+import { Account, Category, Goal, MoneyRef, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
 
 export interface ReviewInput {
   categories: Category[];
@@ -11,6 +11,7 @@ export interface ReviewInput {
   worthItems: WorthItem[];
   snapshots: WorthSnapshot[];
   warnAt: number;
+  goals?: Goal[];
 }
 
 /** Day-to-day spending for the highlights (bills like rent and loan payments would always top the list). */
@@ -32,7 +33,7 @@ function worthChange(month: string, d: ReviewInput, now: Date) {
   const isCurrent = monthKey(now) === month;
   let endVals: { assets: number; debts: number } | undefined;
   if (isCurrent) {
-    const w = worthSummary(worthLines(d.accounts, d.worthItems, d.txns, d.transfers));
+    const w = worthSummary(worthLines(d.accounts, d.worthItems, d.txns, d.transfers, d.goals));
     endVals = { assets: w.assets, debts: w.debts };
   } else {
     endVals = [...snaps].reverse().find((s) => s.date <= end);
@@ -91,7 +92,15 @@ export function monthReview(month: string, d: ReviewInput, now = new Date()) {
   }
   const places = [...byPlace.values()].sort((a, b) => b.total - a.total).slice(0, 3).map((p) => ({ ...p, total: r2(p.total) }));
   const saved = r2(s.byType.savings.actual + s.byType.investment.actual);
-  const toRetirement = s.monthTxns.filter((t) => t.toItem);
+  const retireIds = new Set(d.worthItems.filter((i) => i.group === 'retirement').map((i) => i.id));
+  const toRetirement = s.monthTxns.filter((t) => t.toItem && retireIds.has(t.toItem) && !t.goalId);
+  // Savings goals: what went into each this month (minus anything taken back out).
+  const goalMoves = new Map<string, number>();
+  for (const t of s.monthTxns) if (t.goalId) goalMoves.set(t.goalId, (goalMoves.get(t.goalId) ?? 0) + (t.goalMove === 'out' ? -t.amount : t.amount));
+  const goals = (d.goals ?? [])
+    .map((g) => ({ g, amount: r2(goalMoves.get(g.id) ?? 0) }))
+    .filter((x) => Math.abs(x.amount) > 0.005)
+    .sort((a, b) => b.amount - a.amount);
   const retireYou = r2(toRetirement.reduce((a, t) => a + t.amount, 0));
   const retireMatch = r2(toRetirement.reduce((a, t) => a + (t.match ?? 0), 0));
 
@@ -114,6 +123,7 @@ export function monthReview(month: string, d: ReviewInput, now = new Date()) {
     saved,
     retireYou,
     retireMatch,
+    goals,
     prev: hasPrev ? { month: prevKey, spent: prev.spent, income: prev.income, leftOver: prev.leftOver } : undefined,
     txnCount: s.monthTxns.length,
   };
