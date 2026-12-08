@@ -72,6 +72,14 @@ export function DueList({ heading }: { heading?: boolean }) {
     .flatMap((r) => dueDates(r).slice(0, 1).map((date) => ({ r, date })))
     .sort((a, b) => (a.date < b.date ? -1 : 1));
   if (!due.length) return null;
+  const paidByHand = (r: Recurring, date: string) => {
+    if (!r.payDebt) return undefined;
+    const month = date.slice(0, 7);
+    const t = ledger.txns.find((x) => x.paysDebt === r.payDebt && x.direction === 'out' && x.date.startsWith(month) && !x.recurringId);
+    if (t) return { amount: t.amount, date: t.date };
+    const tr = ledger.transfers.find((x) => x.kind !== 'move' && `${x.to.type}:${x.to.id}` === r.payDebt && x.date.startsWith(month) && !x.id.startsWith('rec-'));
+    return tr ? { amount: tr.amount, date: tr.date } : undefined;
+  };
   return (
     <>
     {heading && <Text style={styles.heading}>Needs your OK</Text>}
@@ -83,6 +91,15 @@ export function DueList({ heading }: { heading?: boolean }) {
               {r.desc} · {money(autopayAmount(ledger, r), { cents: true })}
             </Text>
             <Text style={styles.sub}>{date === toISO(new Date()) ? 'Due today' : `Was due ${whenText(date)}`}</Text>
+            {(() => {
+              // A loan or card already paid by hand this month: say so, so it isn't paid twice.
+              const p = paidByHand(r, date);
+              return p ? (
+                <Text style={[styles.sub, { color: colors.warn, fontWeight: '700' }]}>
+                  You paid {money(p.amount, { cents: true })} on {whenText(p.date)}. Tap Skip if that was this one.
+                </Text>
+              ) : null;
+            })()}
           </View>
           <Tap onPress={() => skip(r.id, date)} style={styles.skipBtn}>
             <Text style={styles.skipText}>Skip</Text>
