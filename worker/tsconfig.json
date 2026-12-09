@@ -3,11 +3,11 @@
     "target": "es2022",
     "module": "es2022",
     "moduleResolution": "bundler",
-    "lib": ["es2022"],
+    "lib": ["es2022", "DOM"],
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
     "types": []
   },
-  "include": ["index.ts", "worker-configuration.d.ts"]
+  "include": ["index.ts", "push.ts", "worker-configuration.d.ts"]
 }

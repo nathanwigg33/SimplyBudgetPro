@@ -203,3 +203,17 @@ export interface Goal {
   celebrated?: boolean;
   archived?: boolean;
 }
+
+/** Which reminders and alerts to send, and when. Kept with the budget so every device agrees. */
+export interface NotifyPrefs {
+  bills: boolean; // bills and loan payments coming up, and ones waiting for your OK
+  budget: boolean; // a category close to or over its budget
+  logs: boolean; // paychecks, automatic payments and goal contributions happening today
+  goals: boolean; // goal milestones and the Sunday recap
+  /** Hour of day (0-23, your time) for the daily round-up. */
+  hour: number;
+  /** How many days before a bill to remind you (0 = on the day). */
+  days: number;
+  /** Your time zone, e.g. America/Chicago. */
+  tz: string;
+}

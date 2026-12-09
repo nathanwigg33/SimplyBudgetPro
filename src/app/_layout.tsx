@@ -6,8 +6,11 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SignIn } from '../components/SignIn';
 import { useStore } from '../lib/store';
 import { startSync, useAuth, useSync } from '../lib/sync';
+import { refreshPush } from '../lib/push';
+import { refreshBell } from '../lib/bell';
 import { DESTINATIONS } from '../lib/nav';
-import { colors, isDark, isNight, reloadApp, schemePref } from '../lib/theme';
+import { reloadApp } from '../lib/scheme';
+import { colors, isDark, isNight, schemePref } from '../lib/theme';
 
 const TAB_PATHS = new Set(DESTINATIONS.map((d) => d.path));
 
@@ -42,8 +45,17 @@ export default function RootLayout() {
 
   // Signed in: download the latest budget, then keep this device and the account in step.
   useEffect(() => {
-    if (hydrated && token) void startSync();
+    if (hydrated && token) {
+      void startSync();
+      // Keep this device's notification setup fresh, and the 🔔 count current.
+      void refreshPush();
+      void refreshBell(true);
+    }
   }, [hydrated, token]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && useAuth.getState().token && void refreshBell());
+    return () => sub.remove();
+  }, []);
 
   return (
     <SafeAreaProvider>
@@ -76,6 +88,8 @@ export default function RootLayout() {
           <Stack.Screen name="goal" options={{ presentation: 'modal' }} />
           <Stack.Screen name="goal-edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="goal-move" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="notifications" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="alerts" options={{ presentation: 'modal' }} />
         </Stack>
       )}
     </SafeAreaProvider>

@@ -22,6 +22,7 @@ export function makeBackup() {
     goals: s.goals,
     debtPlan: s.debtPlan,
     navFavorites: s.navFavorites,
+    notify: s.notify,
     snapshots: s.snapshots,
     retirement: s.retirement,
   });

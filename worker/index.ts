@@ -1,7 +1,9 @@
 /**
- * SimplyBudgetPro server: email + password accounts and one synced budget per account.
+ * SimplyBudgetPro server: email + password accounts and one synced budget per account, plus
+ * reminders and push notifications (an hourly job works out each account's alerts).
  * Everything under /api/* lands here; every other path is the app itself (static files).
  */
+import { pushToUser, runAlertsFor, saveSubscription, vapidKeys } from './push';
 
 interface AppEnv {
   DB: D1Database;
@@ -27,7 +29,28 @@ export default {
       return cors(json({ error: 'Something went wrong on our end. Please try again.' }, 500));
     }
   },
+
+  /** Every hour: each account's reminders (at their chosen hour) and alerts (while they're awake). */
+  async scheduled(_ev: ScheduledController, env: AppEnv, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(runAllAlerts(env));
+  },
 };
+
+async function runAllAlerts(env: AppEnv, now = new Date()) {
+  const rows = await env.DB.prepare('SELECT user_id, data FROM user_data ORDER BY updated_at DESC LIMIT 1000').all<{ user_id: string; data: ArrayBuffer | number[] }>();
+  let made = 0;
+  for (const r of rows.results) {
+    try {
+      const doc = JSON.parse(await gunzip(r.data));
+      made += (await runAlertsFor(env, r.user_id, doc, now)).length;
+    } catch (e) {
+      console.warn('alerts failed for an account', String(e));
+    }
+  }
+  // Keep the bell to the last 60 days.
+  await env.DB.prepare('DELETE FROM alerts WHERE created_at < ?').bind(now.getTime() - 60 * 86400000).run();
+  console.log(`alerts: ${made} new across ${rows.results.length} accounts`);
+}
 
 async function route(req: Request, env: AppEnv, url: URL): Promise<Response> {
   const p = url.pathname;
@@ -40,6 +63,13 @@ async function route(req: Request, env: AppEnv, url: URL): Promise<Response> {
   if (p === '/api/data' && m === 'PUT') return putData(req, env);
   if (p === '/api/password' && m === 'POST') return changePassword(req, env);
   if (p === '/api/account' && m === 'DELETE') return deleteAccount(req, env);
+  // Notifications
+  if (p === '/api/push/key' && m === 'GET') return json({ publicKey: (await vapidKeys(env, url.origin)).publicKey });
+  if (p === '/api/push/subscribe' && m === 'POST') return pushSubscribe(req, env);
+  if (p === '/api/push/unsubscribe' && m === 'POST') return pushUnsubscribe(req, env);
+  if (p === '/api/push/test' && m === 'POST') return pushTest(req, env);
+  if (p === '/api/alerts' && m === 'GET') return listAlerts(req, env);
+  if (p === '/api/alerts/read' && m === 'POST') return readAlerts(req, env);
   throw new HttpError(404, 'Not found');
 }
 
@@ -114,9 +144,51 @@ async function deleteAccount(req: Request, env: AppEnv) {
   if (!row || !safeEqual(await hashPassword(String(password ?? ''), row.salt), row.pass_hash)) throw new HttpError(401, 'That password isn’t right.');
   await env.DB.batch([
     env.DB.prepare('DELETE FROM user_data WHERE user_id = ?').bind(u.id),
+    env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?').bind(u.id),
+    env.DB.prepare('DELETE FROM alerts WHERE user_id = ?').bind(u.id),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id),
   ]);
+  return json({ ok: true });
+}
+
+// ---------- notifications ----------
+
+async function pushSubscribe(req: Request, env: AppEnv) {
+  const u = await auth(req, env);
+  const { subscription } = await body<{ subscription: any }>(req);
+  try {
+    await saveSubscription(env, u.id, subscription, req.headers.get('user-agent') ?? '');
+  } catch {
+    throw new HttpError(400, 'That notification setup didn’t look right. Try turning notifications on again.');
+  }
+  return json({ ok: true });
+}
+
+async function pushUnsubscribe(req: Request, env: AppEnv) {
+  const u = await auth(req, env);
+  const { endpoint } = await body<{ endpoint: string }>(req);
+  await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ? AND user_id = ?').bind(String(endpoint ?? ''), u.id).run();
+  return json({ ok: true });
+}
+
+async function pushTest(req: Request, env: AppEnv) {
+  const u = await auth(req, env);
+  const r = await pushToUser(env, u.id, { title: 'Notifications are on 🎉', body: 'You’ll get reminders and alerts from SimplyBudgetPro here.', url: '/', tag: 'test' });
+  return json(r);
+}
+
+async function listAlerts(req: Request, env: AppEnv) {
+  const u = await auth(req, env);
+  const rows = await env.DB.prepare('SELECT dkey, kind, title, body, url, created_at, read FROM alerts WHERE user_id = ? AND shown = 1 AND created_at > ? ORDER BY created_at DESC LIMIT 100')
+    .bind(u.id, Date.now() - 30 * 86400000)
+    .all();
+  return json({ alerts: rows.results });
+}
+
+async function readAlerts(req: Request, env: AppEnv) {
+  const u = await auth(req, env);
+  await env.DB.prepare('UPDATE alerts SET read = 1 WHERE user_id = ? AND read = 0').bind(u.id).run();
   return json({ ok: true });
 }
 

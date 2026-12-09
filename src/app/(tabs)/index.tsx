@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
@@ -15,9 +15,14 @@ import { greeting, money, shortDate, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
 import { colors, tc, typeMeta, typeOrder } from '../../lib/theme';
 import { useSummary } from '../../lib/useSummary';
+import { refreshBell, useBell } from '../../lib/bell';
 
 export default function Home() {
   const insets = useSafeAreaInsets();
+  const unread = useBell((b) => b.unread);
+  useEffect(() => {
+    void refreshBell();
+  }, []);
   const name = useStore((s) => s.name);
   const allGoals = useStore((s) => s.goals);
   const homeGoals = allGoals.filter((g) => !g.archived).slice(0, 3);
@@ -73,9 +78,19 @@ export default function Home() {
           <Text style={styles.hello}>
             {greeting()}{name ? `, ${name}` : ''} 👋
           </Text>
-          <Tap onPress={() => router.navigate('/settings')} style={styles.gear} accessibilityLabel="Settings">
-            <Icon name="gear" size={22} color="#fff" />
-          </Tap>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <Tap onPress={() => router.push('/alerts')} style={styles.gear} accessibilityLabel={unread ? `Alerts, ${unread} new` : 'Alerts'}>
+              <Text style={{ fontSize: 19 }}>🔔</Text>
+              {unread > 0 ? (
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text>
+                </View>
+              ) : null}
+            </Tap>
+            <Tap onPress={() => router.navigate('/settings')} style={styles.gear} accessibilityLabel="Settings">
+              <Icon name="gear" size={22} color="#fff" />
+            </Tap>
+          </View>
         </View>
         <View style={{ marginTop: 14, marginBottom: 18 }}>
           <MonthSwitcher light />
@@ -313,7 +328,9 @@ const styles = StyleSheet.create({
   blobA: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(255,255,255,0.08)', top: -90, right: -80 },
   blobB: { position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,255,255,0.06)', bottom: -70, left: -40 },
   helloRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  gear: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center', marginRight: -6 },
+  gear: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -2, right: -2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: '#FF4D5E', alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: 'rgba(255,255,255,0.9)' },
+  badgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
   hello: { color: 'rgba(255,255,255,0.9)', fontSize: 16, fontWeight: '600' },
   heroRow: { flexDirection: 'row', alignItems: 'center' },
   heroLabel: { color: 'rgba(255,255,255,0.78)', fontSize: 14, fontWeight: '600' },

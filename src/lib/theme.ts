@@ -85,23 +85,6 @@ export function tc(hex: string): string {
   return scheme === 'colorful' ? hex : (MAPS[scheme][hex.toUpperCase()] ?? hex);
 }
 
-/** Remember a scheme on this device and restart the app in it. */
-/** Restart the app (used when the scheme changes, or the device flips light/dark while on Automatic). */
-export async function reloadApp() {
-  if (typeof window !== 'undefined' && window.location) window.location.reload();
-  else {
-    const { reloadAppAsync } = await import('expo');
-    await reloadAppAsync();
-  }
-}
-
-export async function applyScheme(next: SchemePref) {
-  try {
-    globalThis.localStorage?.setItem(SCHEME_KEY, next);
-  } catch {}
-  await reloadApp();
-}
-
 /** Swatches for the picker in Settings (always shown in their own colors). */
 export const schemePreview: Record<Scheme, string[]> = {
   colorful: ['#5B4CF0', '#16A36A', '#F2711C', '#0EA5E9', '#E5487F'],

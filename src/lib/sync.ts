@@ -72,6 +72,7 @@ export function docOf(s = useStore.getState()): SyncDoc {
     goals: s.goals,
     debtPlan: s.debtPlan,
     navFavorites: s.navFavorites,
+    notify: s.notify,
     snapshots: s.snapshots,
     retirement: s.retirement,
   };

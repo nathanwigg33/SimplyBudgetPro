@@ -8,7 +8,24 @@ import { catDebtKeys, getDebts } from './debt';
 import { DEFAULT_FAVORITES } from './nav';
 import { dueDates, splitAmount, txnId } from './recurring';
 import { goalTxn } from './goals';
-import { Account, Category, DebtPlan, Goal, MoneyRef, Recurring, RetirementPlan, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
+import { Account, Category, DebtPlan, Goal, MoneyRef, NotifyPrefs, Recurring, RetirementPlan, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
+
+/** Everything on, a morning round-up at 8, bills a day ahead, in this device's time zone. */
+export const DEFAULT_NOTIFY: NotifyPrefs = {
+  bills: true,
+  budget: true,
+  logs: true,
+  goals: true,
+  hour: 8,
+  days: 1,
+  tz: (() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Chicago';
+    } catch {
+      return 'America/Chicago';
+    }
+  })(),
+};
 
 interface State {
   onboarded: boolean; // false until the person finishes setup (or restores a backup)
@@ -26,6 +43,7 @@ interface State {
   debtPlan: DebtPlan;
   /** Tabs pinned to the bottom bar (up to 4), in order. */
   navFavorites: string[];
+  notify: NotifyPrefs;
   snapshots: WorthSnapshot[];
   retirement: RetirementPlan;
 
@@ -53,6 +71,7 @@ interface State {
   runRecurring: (today: string) => number;
   setDebtPlan: (p: Partial<DebtPlan>) => void;
   setNavFavorites: (keys: string[]) => void;
+  setNotify: (p: Partial<NotifyPrefs>) => void;
   saveGoal: (g: Omit<Goal, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => string;
   /** Removes a goal and its automatic contributions (its past deposits stay in your history). */
   deleteGoal: (id: string) => void;
@@ -98,6 +117,7 @@ interface State {
     goals?: Goal[];
     debtPlan?: DebtPlan;
     navFavorites?: string[];
+    notify?: NotifyPrefs;
     snapshots?: WorthSnapshot[];
     retirement?: RetirementPlan;
   }) => void;
@@ -123,6 +143,7 @@ const blank = () => ({
   goals: [] as Goal[],
   debtPlan: { strategy: 'avalanche', extra: 0, start: {}, celebrated: [] } as DebtPlan,
   navFavorites: DEFAULT_FAVORITES,
+  notify: DEFAULT_NOTIFY,
   snapshots: [] as WorthSnapshot[],
   retirement: { retireAge: 65, growth: 7 } as RetirementPlan,
 });
@@ -191,6 +212,7 @@ export const useStore = create<State>()(
         set((s) => ({ recurring: s.recurring.map((x) => (x.id === id ? { ...x, lastDone: !x.lastDone || date > x.lastDone ? date : x.lastDone } : x)) })),
       setDebtPlan: (p) => set((s) => ({ debtPlan: { ...s.debtPlan, ...p } })),
       setNavFavorites: (keys) => set({ navFavorites: keys }),
+      setNotify: (p) => set((s) => ({ notify: { ...s.notify, ...p } })),
       saveGoal: (g) => {
         const id = g.id ?? uid();
         set((s) => {
@@ -330,6 +352,7 @@ export const useStore = create<State>()(
           goals: d.goals ?? [],
           debtPlan: d.debtPlan ?? s.debtPlan,
           navFavorites: d.navFavorites ?? s.navFavorites,
+          notify: d.notify ?? s.notify,
           snapshots: d.snapshots ?? [],
           retirement: d.retirement ?? s.retirement,
           month: monthKey(new Date()),

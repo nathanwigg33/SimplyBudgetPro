@@ -10,7 +10,8 @@ import { money } from '../../lib/format';
 import { itemValue, retirementKinds } from '../../lib/networth';
 import { useStore } from '../../lib/store';
 import { signOut, useAuth, useSync } from '../../lib/sync';
-import { accountKinds, applyScheme, colors, Scheme, schemePref, SchemePref, schemePreview } from '../../lib/theme';
+import { applyScheme } from '../../lib/scheme';
+import { accountKinds, colors, Scheme, schemePref, SchemePref, schemePreview } from '../../lib/theme';
 
 export default function Settings() {
   const insets = useSafeAreaInsets();
@@ -281,6 +282,14 @@ export default function Settings() {
             <Text style={[styles.rowSub, { color: syncColor }]}>● {syncText}</Text>
           </View>
         </View>
+        <Tap style={[styles.row, styles.divider]} onPress={() => router.push('/notifications')}>
+          <Text style={{ fontSize: 22, width: 34 }}>🔔</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Notifications</Text>
+            <Text style={styles.rowSub}>Bill reminders, budget warnings and goal alerts</Text>
+          </View>
+          <Icon name="chevron" size={16} color={colors.faint} />
+        </Tap>
         <Tap style={[styles.row, styles.divider]} onPress={() => router.push('/security')}>
           <Text style={{ fontSize: 22, width: 34 }}>🔐</Text>
           <View style={{ flex: 1 }}>
