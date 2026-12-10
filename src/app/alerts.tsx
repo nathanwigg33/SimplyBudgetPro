@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { Card, Tap } from '../components/ui';
-import { AlertRow, fetchAlerts, markAlertsRead } from '../lib/push';
+import { AlertRow, clearAlerts, fetchAlerts, markAlertsRead } from '../lib/push';
 import { useBell } from '../lib/bell';
 import { colors } from '../lib/theme';
 
@@ -35,6 +35,16 @@ export default function Alerts() {
       });
   }, []);
 
+  function clearOne(a: AlertRow) {
+    setRows((r) => r?.filter((x) => x.dkey !== a.dkey) ?? r);
+    void clearAlerts({ key: a.dkey }).catch(() => setErr('Couldn’t clear that one. Check your connection.'));
+  }
+
+  function clearAll() {
+    setRows([]);
+    void clearAlerts({ all: true }).catch(() => setErr('Couldn’t clear alerts. Check your connection.'));
+  }
+
   function open(a: AlertRow) {
     router.back();
     if (a.url && a.url !== '/') setTimeout(() => router.push(a.url as any), 50);
@@ -57,10 +67,17 @@ export default function Alerts() {
         ) : rows.length === 0 ? (
           <View style={{ alignItems: 'center', marginTop: 40 }}>
             <Text style={{ fontSize: 44 }}>🔔</Text>
-            <Text style={styles.emptyTitle}>{err || 'No alerts yet'}</Text>
-            <Text style={styles.empty}>Bill reminders, budget warnings and goal milestones from the last 30 days will show up here.</Text>
+            <Text style={styles.emptyTitle}>{err || 'You’re all caught up ✨'}</Text>
+            <Text style={styles.empty}>New bill reminders, budget warnings and goal milestones will show up here.</Text>
           </View>
         ) : (
+          <>
+          <View style={styles.listHead}>
+            <Text style={styles.count}>{rows.length === 1 ? '1 alert' : `${rows.length} alerts`}</Text>
+            <Tap onPress={clearAll} accessibilityLabel="Clear all alerts">
+              <Text style={styles.clearAll}>Clear all</Text>
+            </Tap>
+          </View>
           <Card style={{ paddingVertical: 4 }}>
             {rows.map((a, i) => (
               <Tap key={a.dkey} onPress={() => open(a)} style={[styles.row, i > 0 && styles.divider]}>
@@ -75,9 +92,14 @@ export default function Alerts() {
                   <Text style={styles.rowSub}>{a.body}</Text>
                   <Text style={styles.when}>{when(a.created_at)}</Text>
                 </View>
+                <Tap onPress={() => clearOne(a)} style={styles.x} accessibilityLabel={`Clear ${a.title}`}>
+                  <Text style={styles.xText}>✕</Text>
+                </Tap>
               </Tap>
             ))}
           </Card>
+          <Text style={styles.note}>Alerts you’ve seen clear themselves after 3 days.</Text>
+          </>
         )}
         <Tap onPress={() => router.push('/notifications')}>
           <Text style={styles.link}>Notification settings</Text>
@@ -99,5 +121,11 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.brand },
   emptyTitle: { fontSize: 17, fontWeight: '700', color: colors.ink, marginTop: 10 },
   empty: { fontSize: 14, color: colors.sub, textAlign: 'center', marginTop: 6, lineHeight: 20, paddingHorizontal: 20 },
+  listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8, paddingHorizontal: 4 },
+  count: { fontSize: 13, fontWeight: '700', color: colors.sub },
+  clearAll: { fontSize: 15, fontWeight: '700', color: colors.brand, paddingVertical: 4 },
+  x: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', marginLeft: 6, backgroundColor: colors.track },
+  xText: { fontSize: 13, fontWeight: '800', color: colors.sub },
+  note: { fontSize: 12, color: colors.faint, textAlign: 'center', marginTop: 12 },
   link: { fontSize: 15, fontWeight: '600', color: colors.brand, textAlign: 'center', marginTop: 20 },
 });

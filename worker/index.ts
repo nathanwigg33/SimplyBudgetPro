@@ -70,6 +70,7 @@ async function route(req: Request, env: AppEnv, url: URL): Promise<Response> {
   if (p === '/api/push/test' && m === 'POST') return pushTest(req, env);
   if (p === '/api/alerts' && m === 'GET') return listAlerts(req, env);
   if (p === '/api/alerts/read' && m === 'POST') return readAlerts(req, env);
+  if (p === '/api/alerts/clear' && m === 'POST') return clearAlerts(req, env);
   throw new HttpError(404, 'Not found');
 }
 
@@ -178,17 +179,32 @@ async function pushTest(req: Request, env: AppEnv) {
   return json(r);
 }
 
+const AUTO_CLEAR_DAYS = 3;
+
 async function listAlerts(req: Request, env: AppEnv) {
   const u = await auth(req, env);
-  const rows = await env.DB.prepare('SELECT dkey, kind, title, body, url, created_at, read FROM alerts WHERE user_id = ? AND shown = 1 AND created_at > ? ORDER BY created_at DESC LIMIT 100')
-    .bind(u.id, Date.now() - 30 * 86400000)
+  // Seen alerts clear themselves after a few days; cleared ones stay hidden (and are never re-sent).
+  const rows = await env.DB.prepare(
+    'SELECT dkey, kind, title, body, url, created_at, read FROM alerts WHERE user_id = ? AND shown = 1 AND created_at > ? AND (read = 0 OR read_at IS NULL OR read_at > ?) ORDER BY created_at DESC LIMIT 100',
+  )
+    .bind(u.id, Date.now() - 30 * 86400000, Date.now() - AUTO_CLEAR_DAYS * 86400000)
     .all();
   return json({ alerts: rows.results });
 }
 
 async function readAlerts(req: Request, env: AppEnv) {
   const u = await auth(req, env);
-  await env.DB.prepare('UPDATE alerts SET read = 1 WHERE user_id = ? AND read = 0').bind(u.id).run();
+  await env.DB.prepare('UPDATE alerts SET read = 1, read_at = ? WHERE user_id = ? AND read = 0').bind(Date.now(), u.id).run();
+  return json({ ok: true });
+}
+
+/** Clear one alert ({ key }) or all of them ({ all: true }). Hidden, not deleted, so the hourly check can't bring it back. */
+async function clearAlerts(req: Request, env: AppEnv) {
+  const u = await auth(req, env);
+  const { key, all } = await body<{ key?: string; all?: boolean }>(req);
+  if (all) await env.DB.prepare('UPDATE alerts SET shown = 0, read = 1 WHERE user_id = ? AND shown = 1').bind(u.id).run();
+  else if (typeof key === 'string') await env.DB.prepare('UPDATE alerts SET shown = 0, read = 1 WHERE user_id = ? AND dkey = ?').bind(u.id, key).run();
+  else throw new HttpError(400, 'Nothing to clear.');
   return json({ ok: true });
 }
 

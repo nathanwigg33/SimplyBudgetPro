@@ -102,6 +102,10 @@ export async function fetchAlerts() {
   return (await api<{ alerts: AlertRow[] }>('/api/alerts', { token: token() })).alerts;
 }
 
+export async function clearAlerts(which: { key: string } | { all: true }) {
+  await api('/api/alerts/clear', { method: 'POST', token: token(), body: which });
+}
+
 export async function markAlertsRead() {
   if (!token()) return;
   await api('/api/alerts/read', { method: 'POST', token: token() }).catch(() => {});
