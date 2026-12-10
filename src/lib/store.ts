@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 import { monthKey, toISO, uid } from './format';
 import { summarize, worthLines } from './networth';
 import { starterAccounts, starterCategories } from './seed';
-import { catDebtKeys, getDebts } from './debt';
+import { autopayAmount, catDebtKeys, getDebts } from './debt';
 import { DEFAULT_FAVORITES } from './nav';
 import { dueDates, splitAmount, txnId } from './recurring';
 import { goalTxn } from './goals';
@@ -458,12 +458,7 @@ export function repairDebtCategories(recurring: Recurring[], categories: Categor
   return changed ? out : recurring;
 }
 
-export function autopayAmount(s: Ledger, r: Recurring) {
-  if (!r.payDebt || !r.asTransfer || r.payMode === 'fixed' || !r.payMode) return r.amount;
-  const d = getDebts(s.accounts, s.worthItems, s.txns, s.transfers).find((x) => x.key === r.payDebt);
-  if (!d) return 0;
-  return Math.round((r.payMode === 'full' ? d.balance : Math.min(d.min, d.balance)) * 100) / 100;
-}
+export { autopayAmount };
 
 /** Logs one date of a recurring item: a bill/paycheck as transactions, or a card payment as a transfer. */
 function applyOccurrence(s: Ledger, r: Recurring, date: string, amount?: number): { txns: Txn[]; transfers: Transfer[] } {

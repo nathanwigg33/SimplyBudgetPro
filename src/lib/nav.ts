@@ -9,6 +9,7 @@ export const DESTINATIONS: { key: string; label: string; title?: string; icon: I
   { key: 'debt', label: 'Debt', icon: 'debt', emoji: '🧾', path: '/debt', tab: true, blurb: 'Payoff plan and progress' },
   { key: 'retirement', label: 'Retire', title: 'Retirement', icon: 'retire', emoji: '🌴', path: '/retirement', tab: true, blurb: '401(k), IRA, HSA and limits' },
   { key: 'goals', label: 'Goals', title: 'Savings goals', icon: 'goal', emoji: '🎯', path: '/goals', tab: true, blurb: 'What you’re saving for' },
+  { key: 'calendar', label: 'Calendar', icon: 'calendar', emoji: '📅', path: '/calendar', tab: true, blurb: 'Bills, paydays and spending by day' },
   { key: 'review', label: 'Review', title: 'Monthly review', icon: 'review', emoji: '🗓️', path: '/review', tab: true, blurb: 'Your month in review' },
   { key: 'year', label: 'Year', title: 'Yearly review', icon: 'year', emoji: '📆', path: '/year', tab: true, blurb: 'Month by month, side by side' },
   { key: 'settings', label: 'Settings', icon: 'gear', emoji: '⚙️', path: '/settings', tab: true, blurb: 'Accounts, backup, sign out' },

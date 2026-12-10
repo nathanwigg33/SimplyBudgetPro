@@ -1,6 +1,6 @@
 import { accountBalance, groupMeta, isDebt, itemValue } from './networth';
 import { refKey } from './transfers';
-import { Account, Category, MoneyRef, Transfer, Txn, WorthItem } from './types';
+import { Account, Category, MoneyRef, Recurring, Transfer, Txn, WorthItem } from './types';
 import { tc } from './theme';
 
 export const DEBT_COLORS = [tc('#E5484D'), tc('#F2711C'), tc('#8A5CF6'), tc('#0EA5E9'), tc('#E5487F'), tc('#E8930C'), tc('#16A36A'), tc('#7C5A3C'), tc('#5B4CF0'), tc('#0F9D8F')];
@@ -219,4 +219,12 @@ export function timeline(debts: Debt[], plan: Payoff, txns: Txn[], transfers: Tr
 export function catDebtKeys(c?: Category): string[] {
   if (!c) return [];
   return c.debtKeys ?? (c.debtKey ? [c.debtKey] : []);
+}
+
+/** The amount an automatic debt payment will be on a given day (minimum or full balance, as the debt shrinks). */
+export function autopayAmount(s: { accounts: Account[]; worthItems: WorthItem[]; txns: Txn[]; transfers: Transfer[] }, r: Recurring) {
+  if (!r.payDebt || !r.asTransfer || r.payMode === 'fixed' || !r.payMode) return r.amount;
+  const d = getDebts(s.accounts, s.worthItems, s.txns, s.transfers).find((x) => x.key === r.payDebt);
+  if (!d) return 0;
+  return Math.round((r.payMode === 'full' ? d.balance : Math.min(d.min, d.balance)) * 100) / 100;
 }

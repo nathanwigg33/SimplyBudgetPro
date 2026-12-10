@@ -13,7 +13,7 @@ import { colors, typeMeta, typeOrder } from '../lib/theme';
 
 export default function AddTxn() {
   const insets = useSafeAreaInsets();
-  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { id, date: dateParam } = useLocalSearchParams<{ id?: string; date?: string }>();
   const txns = useStore((s) => s.txns);
   const cats = useStore((s) => s.categories);
   const accts = useStore((s) => s.accounts);
@@ -29,7 +29,7 @@ export default function AddTxn() {
   const [desc, setDesc] = useState(existing?.desc ?? '');
   const [catId, setCatId] = useState(existing?.categoryId ?? lastOut?.categoryId ?? cats[0]?.id);
   const [acctId, setAcctId] = useState(existing?.accountId ?? lastOut?.accountId ?? accts[0]?.id);
-  const [date, setDate] = useState(existing?.date ?? toISO(new Date()));
+  const [date, setDate] = useState(existing?.date ?? (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : toISO(new Date())));
   const [touchedCat, setTouchedCat] = useState(!!existing);
 
   // Categories ordered: income first when money in, and most-used first within each.
