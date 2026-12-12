@@ -1,3 +1,4 @@
+import { SETUP_STEPS, SetupStep } from './setupSteps';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
@@ -44,6 +45,8 @@ interface State {
   /** Tabs pinned to the bottom bar (up to 4), in order. */
   navFavorites: string[];
   notify: NotifyPrefs;
+  /** Setup steps still to do (skipped or not reached yet): shown on Home as "Finish setting up". */
+  setupTodo: SetupStep[];
   snapshots: WorthSnapshot[];
   retirement: RetirementPlan;
 
@@ -72,6 +75,7 @@ interface State {
   setDebtPlan: (p: Partial<DebtPlan>) => void;
   setNavFavorites: (keys: string[]) => void;
   setNotify: (p: Partial<NotifyPrefs>) => void;
+  setSetupTodo: (steps: SetupStep[]) => void;
   saveGoal: (g: Omit<Goal, 'id' | 'createdAt'> & { id?: string; createdAt?: number }) => string;
   /** Removes a goal and its automatic contributions (its past deposits stay in your history). */
   deleteGoal: (id: string) => void;
@@ -144,6 +148,7 @@ const blank = () => ({
   debtPlan: { strategy: 'avalanche', extra: 0, start: {}, celebrated: [] } as DebtPlan,
   navFavorites: DEFAULT_FAVORITES,
   notify: DEFAULT_NOTIFY,
+  setupTodo: [] as SetupStep[],
   snapshots: [] as WorthSnapshot[],
   retirement: { retireAge: 65, growth: 7 } as RetirementPlan,
 });
@@ -158,7 +163,7 @@ export const useStore = create<State>()(
       setName: (name) => set({ name }),
       setMonth: (month) => set({ month }),
       completeSetup: ({ name, income, categoryIds }) =>
-        set({ onboarded: true, name: name.trim(), categories: starterCategories(income, categoryIds), month: monthKey(new Date()) }),
+        set({ onboarded: true, name: name.trim(), categories: starterCategories(income, categoryIds), month: monthKey(new Date()), setupTodo: [...SETUP_STEPS] }),
       saveTxn: (t) =>
         set((s) => {
           const old = t.id ? s.txns.find((x) => x.id === t.id) : undefined;
@@ -213,6 +218,7 @@ export const useStore = create<State>()(
       setDebtPlan: (p) => set((s) => ({ debtPlan: { ...s.debtPlan, ...p } })),
       setNavFavorites: (keys) => set({ navFavorites: keys }),
       setNotify: (p) => set((s) => ({ notify: { ...s.notify, ...p } })),
+      setSetupTodo: (steps) => set({ setupTodo: steps }),
       saveGoal: (g) => {
         const id = g.id ?? uid();
         set((s) => {

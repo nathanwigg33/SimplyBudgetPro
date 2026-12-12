@@ -31,7 +31,8 @@ export default function Welcome() {
   function finish() {
     tap('success');
     completeSetup({ name, income: incomeNum, categoryIds: picked });
-    router.replace('/');
+    // Then the rest: accounts, amounts, bills, debts, savings (each can be skipped).
+    router.replace({ pathname: '/setup', params: { mode: 'first' } });
   }
 
   async function doRestore(read: () => Promise<string>) {
@@ -210,7 +211,7 @@ export default function Welcome() {
         )}
         {step === 'cats' && (
           <Tap onPress={finish} style={styles.primary}>
-            <Text style={styles.primaryText}>Start budgeting</Text>
+            <Text style={styles.primaryText}>Continue</Text>
           </Tap>
         )}
       </View>

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { TxnRow } from '../../components/TxnRow';
 import { DebtDueList } from '../../components/DebtDue';
+import { FinishSetup } from '../../components/FinishSetup';
 import { GoalCard } from '../../components/GoalCard';
 import { Icon } from '../../components/Icon';
 import { DueList, RecurringRow } from '../../components/RecurringBits';
@@ -165,6 +166,8 @@ export default function Home() {
           <Pill label={mood.text} color={mood.color} bg={mood.bg} />
           {s.daysSoFar > 0 && <Text style={styles.avg}>  Avg {money(s.avgPerDay)}/day so far</Text>}
         </View>
+
+        <FinishSetup />
 
         {/* Recurring: anything waiting for an OK, then what's coming in the next week */}
         <DueList heading />
