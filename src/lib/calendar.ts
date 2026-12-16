@@ -28,6 +28,8 @@ export type CalStatus = 'paid' | 'upcoming' | 'today' | 'overdue';
 
 export interface CalEvent {
   key: string;
+  /** A 401(k)-style contribution taken out of the paycheck (money in and out at once). */
+  contrib?: boolean;
   kind: CalKind;
   date: string;
   title: string;
@@ -52,6 +54,72 @@ export interface CalDay {
   txns: Txn[];
   /** Projected end-of-day balance of the chosen account (today and later). */
   balance?: number;
+  /** Everyday spending ("Spending" categories) — a no-spend day has none. */
+  fun: number;
+  /** Paycheck contributions (in and out together), left out of the day's in/out amounts. */
+  contrib: number;
+  contribIn: number;
+}
+
+export type CalFilter = 'all' | 'bills' | 'income' | 'spending' | 'goals';
+
+/** What a day shows for a filter: money in, money out, and the items behind them. */
+export function dayView(d: CalDay, f: CalFilter, s: { categories: Category[]; recurring: Recurring[] }) {
+  const cats = new Map(s.categories.map((c) => [c.id, c]));
+  const rec = new Map(s.recurring.map((r) => [r.id, r]));
+  const isContrib = (t: Txn) => !!(t.recurringId && rec.get(t.recurringId)?.contribTo);
+  const isBillTxn = (t: Txn) => !!t.paysDebt || (!!t.recurringId && (() => { const r = rec.get(t.recurringId!); return !!r && r.direction === 'out' && !r.goalId && !r.contribTo; })());
+  const open = (e: CalEvent) => e.status !== 'paid';
+  const sum = (l: CalEvent[]) => l.reduce((a, e) => a + e.amount, 0);
+  let events = d.events;
+  let txns = d.txns.filter((t) => !isContrib(t));
+  let inAmt = 0;
+  let outAmt = 0;
+  const realIn = d.income - (d.contribIn || 0);
+  const realOut = d.spent - (d.contrib || 0);
+  if (f === 'all') {
+    events = d.events.filter((e) => !e.contrib);
+    inAmt = realIn + sum(events.filter((e) => e.kind === 'income' && open(e)));
+    outAmt = realOut + sum(events.filter((e) => (e.kind === 'bill' || e.kind === 'debt' || e.kind === 'goal') && open(e)));
+  } else if (f === 'bills') {
+    events = d.events.filter((e) => e.kind === 'bill' || e.kind === 'debt');
+    txns = txns.filter(isBillTxn);
+    outAmt = sum(events);
+  } else if (f === 'income') {
+    events = d.events.filter((e) => e.kind === 'income' && !e.contrib);
+    txns = txns.filter((t) => cats.get(t.categoryId)?.type === 'income');
+    inAmt = realIn + sum(events.filter(open));
+  } else if (f === 'spending') {
+    events = [];
+    txns = txns.filter((t) => cats.get(t.categoryId)?.type !== 'income');
+    outAmt = realOut;
+  } else {
+    events = d.events.filter((e) => e.kind === 'goal' || e.kind === 'goalDate');
+    txns = txns.filter((t) => !!t.goalId);
+    outAmt = sum(events.filter((e) => e.kind === 'goal'));
+  }
+  return { events, txns, inAmt: r2(Math.max(0, inAmt)), outAmt: r2(Math.max(0, outAmt)) };
+}
+
+/**
+ * Days in a row (ending today) with no everyday spending, counting back until the first
+ * transaction ever logged. Today counts if nothing's been spent yet.
+ */
+export function noSpendStreak(s: { categories: Category[]; txns: Txn[] }, today: string) {
+  const fun = new Set(s.categories.filter((c) => c.type === 'variable').map((c) => c.id));
+  const byDay = new Map<string, number>();
+  let first = today;
+  for (const t of s.txns) {
+    if (t.date < first) first = t.date;
+    if (!fun.has(t.categoryId)) continue;
+    byDay.set(t.date, (byDay.get(t.date) ?? 0) + (t.direction === 'out' ? t.amount : -t.amount));
+  }
+  let n = 0;
+  for (let d = today; d >= first && n < 1000; d = plusDays(d, -1)) {
+    if ((byDay.get(d) ?? 0) > 0.005) break;
+    n++;
+  }
+  return n;
 }
 
 export interface CalMonth {
@@ -106,7 +174,8 @@ export function buildMonth(s: Ledger, month: string, today: string, balanceAccou
   const last = new Date(y, m, 0).getDate();
   const first = `${month}-01`;
   const end = `${month}-${String(last).padStart(2, '0')}`;
-  const days: CalDay[] = Array.from({ length: last }, (_, i) => ({ date: `${month}-${String(i + 1).padStart(2, '0')}`, spent: 0, income: 0, events: [], txns: [] }));
+  const days: CalDay[] = Array.from({ length: last }, (_, i) => ({ date: `${month}-${String(i + 1).padStart(2, '0')}`, spent: 0, income: 0, events: [], txns: [], fun: 0, contrib: 0, contribIn: 0 }));
+  const contribIds = new Set(s.recurring.filter((r) => r.contribTo).map((r) => r.id));
   const dayOf = (iso: string) => days[Number(iso.slice(8)) - 1];
   const isLogged = makeIsLogged(s);
   const cats = new Map(s.categories.map((c) => [c.id, c]));
@@ -121,6 +190,11 @@ export function buildMonth(s: Ledger, month: string, today: string, balanceAccou
     if (!cat) continue;
     if (cat.type === 'income') d.income += t.direction === 'in' ? t.amount : -t.amount;
     else d.spent += t.direction === 'out' ? t.amount : -t.amount;
+    if (cat.type === 'variable') d.fun += t.direction === 'out' ? t.amount : -t.amount;
+    if (t.recurringId && contribIds.has(t.recurringId)) {
+      if (t.direction === 'out') d.contrib += t.amount;
+      else d.contribIn += t.amount;
+    }
   }
   for (const d of days) {
     d.spent = r2(d.spent);
@@ -156,12 +230,14 @@ export function buildMonth(s: Ledger, month: string, today: string, balanceAccou
         recurringId: r.id,
         payable: !logged && date === nextOpen,
         goalId: goal?.id,
+        contrib: !!r.contribTo,
       });
       if (kind === 'bill') {
         billsTotal += amount;
         if (!logged) billsLeft += amount;
       }
-      if (r.direction === 'in' && !r.contribTo) incomeExpected += amount;
+      // Income counts the whole paycheck, including what goes to a 401(k) (same as Home).
+      if (r.direction === 'in' || (r.contribTo && r.incomeCategoryId)) incomeExpected += amount;
     }
   }
 
