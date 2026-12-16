@@ -1,7 +1,7 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { PanResponder, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BalanceChart } from '../../components/BalanceChart';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
@@ -69,6 +69,7 @@ export default function CalendarTab() {
   const [view, setView] = useState<'month' | 'week'>('month');
   const [sel, setSel] = useState(today);
   const [weekStart, setWeekStart] = useState(weekOf(today));
+  const [sheet, setSheet] = useState<string | null>(null);
 
   const deps = [s.categories, s.accounts, s.worthItems, s.txns, s.transfers, s.recurring, s.goals, today, acctId];
   const cal = useMemo(() => buildMonth(s, month, today, acctId), [...deps, month]);
@@ -278,53 +279,98 @@ export default function CalendarTab() {
           </>
         ) : (
           <View style={SWIPE} {...pan.panHandlers}>
-            {Array.from({ length: 7 }, (_, k) => plus(weekStart, k)).map((iso) => {
-              const d = dayAt(iso);
-              if (!d) return null;
-              const v = dayView(d, filter, s);
-              const isToday = iso === today;
+            {(() => {
+              const wk = Array.from({ length: 7 }, (_, k) => plus(weekStart, k))
+                .map((iso) => dayAt(iso))
+                .filter((d): d is CalDay => !!d)
+                .map((d) => ({ d, v: dayView(d, filter, s) }));
+              const tin = wk.reduce((a, x) => a + x.v.inAmt, 0);
+              const tout = wk.reduce((a, x) => a + x.v.outAmt, 0);
               return (
-                <View key={iso} style={[styles.card, { marginTop: 10, padding: 12 }, isToday && { borderWidth: 2, borderColor: colors.brand }]}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                    <View style={[styles.wkDate, isToday && { backgroundColor: colors.brand }]}>
-                      <Text style={[styles.wkDow, isToday && { color: '#fff' }]}>{fromISO(iso).toLocaleDateString('en-US', { weekday: 'short' })}</Text>
-                      <Text style={[styles.wkNum, isToday && { color: '#fff' }]}>{Number(iso.slice(8))}</Text>
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <View style={{ flexDirection: 'row', gap: 10, flexWrap: 'wrap' }}>
-                        {v.inAmt > 0 ? <Text style={[styles.wkAmt, { color: GREEN }]}>+{money(v.inAmt, { cents: true })}</Text> : null}
-                        {v.outAmt > 0 ? <Text style={[styles.wkAmt, { color: filter === 'goals' ? BLUE : RED }]}>−{money(v.outAmt, { cents: true })}</Text> : null}
-                        {!v.inAmt && !v.outAmt ? <Text style={styles.wkQuiet}>{iso <= today && d.fun <= 0.005 ? '🌱 No spending' : 'Nothing planned'}</Text> : null}
-                      </View>
-                      {d.balance !== undefined && acct ? <Text style={styles.wkBal}>{acct.name}: {money(d.balance)}</Text> : null}
-                    </View>
-                    <Tap onPress={() => router.push({ pathname: '/add', params: { date: iso } })} style={styles.wkAdd} accessibilityLabel={`Add a transaction on ${longDay(iso)}`}>
-                      <Text style={styles.wkAddText}>＋</Text>
-                    </Tap>
+                <View style={[styles.card, { paddingVertical: 4, paddingHorizontal: 10 }]}>
+                  <View style={styles.wkSum}>
+                    <Text style={styles.wkSumLabel}>This week</Text>
+                    {tin > 0 ? <Text style={[styles.wkSumAmt, { color: GREEN }]}>+{money(tin)}</Text> : null}
+                    <Text style={[styles.wkSumAmt, { color: filter === 'goals' ? BLUE : RED }]}>−{money(tout)}</Text>
                   </View>
-                  {v.events.map((e) => (
-                    <EventRow key={e.key} e={e} compact />
-                  ))}
-                  {v.txns.slice(0, 4).map((t) => (
-                    <TxnRow key={t.id} t={t} cat={s.categories.find((c) => c.id === t.categoryId)} acct={s.accounts.find((a) => a.id === t.accountId)} />
-                  ))}
-                  {v.txns.length > 4 ? (
-                    <Tap onPress={() => (setSel(iso), setView('month'))}>
-                      <Text style={styles.more}>+{v.txns.length - 4} more</Text>
-                    </Tap>
-                  ) : null}
+                  {wk.map(({ d, v }) => {
+                    const iso = d.date;
+                    const isToday = iso === today;
+                    const icons = [
+                      v.events.some((e) => e.kind === 'bill' || e.kind === 'debt') ? '🧾' : '',
+                      v.events.some((e) => e.kind === 'income') ? '💵' : '',
+                      v.events.some((e) => e.kind === 'goal' || e.kind === 'goalDate') ? '🎯' : '',
+                      iso <= today && d.fun <= 0.005 && (filter === 'all' || filter === 'spending') ? '🌱' : '',
+                    ].join('');
+                    const waiting = v.events.some((e) => e.status === 'overdue' || e.status === 'today');
+                    return (
+                      <Tap key={iso} onPress={() => setSheet(iso)} style={[styles.wkRow, styles.divider]} accessibilityLabel={`${longDay(iso)}${v.inAmt ? `, in ${money(v.inAmt)}` : ''}${v.outAmt ? `, out ${money(v.outAmt)}` : ''}`}>
+                        <View style={[styles.wkDate, isToday && { backgroundColor: colors.brand }]}>
+                          <Text style={[styles.wkDow, isToday && { color: '#fff' }]}>{fromISO(iso).toLocaleDateString('en-US', { weekday: 'short' })}</Text>
+                          <Text style={[styles.wkNum, isToday && { color: '#fff' }]}>{Number(iso.slice(8))}</Text>
+                        </View>
+                        <Text style={styles.wkIcons}>
+                          {icons}
+                          {waiting ? ' ●' : ''}
+                        </Text>
+                        <View style={{ alignItems: 'flex-end' }}>
+                          {v.inAmt > 0 ? <Text style={[styles.wkAmt, { color: GREEN }, iso > today && { opacity: 0.6 }]}>+{money(v.inAmt)}</Text> : null}
+                          {v.outAmt > 0 ? <Text style={[styles.wkAmt, { color: filter === 'goals' ? BLUE : RED }, iso > today && { opacity: 0.6 }]}>−{money(v.outAmt)}</Text> : null}
+                          {!v.inAmt && !v.outAmt ? <Text style={styles.wkQuiet}>—</Text> : null}
+                        </View>
+                        <Text style={styles.chev}>›</Text>
+                      </Tap>
+                    );
+                  })}
                 </View>
               );
-            })}
-            <Text style={[styles.swipe, { marginTop: 10 }]}>Swipe to change weeks</Text>
+            })()}
+            <Text style={[styles.swipe, { marginTop: 8 }]}>Tap a day for details · swipe to change weeks</Text>
           </View>
         )}
       </View>
+      <DaySheet iso={sheet} onClose={() => setSheet(null)} day={sheet ? dayAt(sheet) : undefined} filter={filter} today={today} acctName={acct?.name} />
     </ScrollView>
   );
 }
 
-function EventRow({ e, compact }: { e: CalEvent; compact?: boolean }) {
+/** A day's details in a sheet that slides up over the week (tap outside, ✕ or swipe down to close). */
+function DaySheet({ iso, day, onClose, filter, today, acctName }: { iso: string | null; day?: CalDay; onClose: () => void; filter: CalFilter; today: string; acctName?: string }) {
+  const s = useStore();
+  const insets = useSafeAreaInsets();
+  const drag = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => g.dy > 12 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderRelease: (_e, g) => {
+        if (g.dy > 70) onCloseRef.current();
+      },
+    }),
+  ).current;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  return (
+    <Modal visible={!!iso && !!day} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.scrim} onPress={onClose} accessibilityLabel="Close" />
+      {day ? (
+        <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <View {...drag.panHandlers} style={styles.sheetTop}>
+            <View style={{ width: 34 }} />
+            <View style={styles.grab} />
+            <Tap onPress={onClose} style={styles.sheetX} accessibilityLabel="Close day details">
+              <Text style={styles.sheetXText}>✕</Text>
+            </Tap>
+          </View>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 10, marginTop: -16 }}>
+            <DayPanel day={day} dv={dayView(day, filter, s)} today={today} acctName={acctName} onNavigate={onClose} />
+          </ScrollView>
+        </View>
+      ) : null}
+    </Modal>
+  );
+}
+
+function EventRow({ e, compact, onBefore }: { e: CalEvent; compact?: boolean; onBefore?: () => void }) {
+  const go = () => (onBefore?.(), act(e));
   const st = STATUS[e.status];
   const btn = e.payable && e.status !== 'paid' ? (e.kind === 'income' ? 'Got it' : e.kind === 'goal' ? 'Add now' : 'Pay') : undefined;
   const sub =
@@ -336,7 +382,7 @@ function EventRow({ e, compact }: { e: CalEvent; compact?: boolean }) {
           : `Minimum ${money(e.amount, { cents: true })}`
         : `${e.kind === 'income' ? '+' : ''}${money(e.amount, { cents: true })}${e.auto ? ' · ⚡ logs itself' : e.status !== 'paid' && e.recurringId ? ' · ✋ needs your OK' : ''}`;
   return (
-    <Tap onPress={() => act(e)} style={[styles.evRow, compact && { paddingVertical: 8 }]}>
+    <Tap onPress={go} style={[styles.evRow, compact && { paddingVertical: 8 }]}>
       <Text style={{ fontSize: compact ? 18 : 22, width: compact ? 28 : 34 }}>{e.emoji}</Text>
       <View style={{ flex: 1 }}>
         <Text style={styles.evTitle} numberOfLines={1}>
@@ -345,7 +391,7 @@ function EventRow({ e, compact }: { e: CalEvent; compact?: boolean }) {
         <Text style={styles.evSub}>{sub}</Text>
       </View>
       {btn ? (
-        <Tap onPress={() => act(e)} style={[styles.payBtn, e.kind === 'income' && { backgroundColor: colors.good }]}>
+        <Tap onPress={go} style={[styles.payBtn, e.kind === 'income' && { backgroundColor: colors.good }]}>
           <Text style={styles.payText}>{btn}</Text>
         </Tap>
       ) : (
@@ -355,7 +401,7 @@ function EventRow({ e, compact }: { e: CalEvent; compact?: boolean }) {
   );
 }
 
-function DayPanel({ day, dv, today, acctName }: { day: CalDay; dv: ReturnType<typeof dayView>; today: string; acctName?: string }) {
+function DayPanel({ day, dv, today, acctName, onNavigate }: { day: CalDay; dv: ReturnType<typeof dayView>; today: string; acctName?: string; onNavigate?: () => void }) {
   const s = useStore();
   return (
     <>
@@ -368,7 +414,7 @@ function DayPanel({ day, dv, today, acctName }: { day: CalDay; dv: ReturnType<ty
               .join(' · ') || (day.date <= today ? '🌱 No spending' : 'Nothing planned')}
           </Text>
         </View>
-        <Tap onPress={() => router.push({ pathname: '/add', params: { date: day.date } })} style={styles.addBtn} accessibilityLabel="Add a transaction on this day">
+        <Tap onPress={() => (onNavigate?.(), router.push({ pathname: '/add', params: { date: day.date } }))} style={styles.addBtn} accessibilityLabel="Add a transaction on this day">
           <Text style={styles.addText}>＋ Add</Text>
         </Tap>
       </View>
@@ -376,7 +422,7 @@ function DayPanel({ day, dv, today, acctName }: { day: CalDay; dv: ReturnType<ty
         <View style={[styles.card, { paddingVertical: 4 }]}>
           {dv.events.map((e, i) => (
             <View key={e.key} style={i > 0 ? styles.divider : undefined}>
-              <EventRow e={e} />
+              <EventRow e={e} onBefore={onNavigate} />
             </View>
           ))}
         </View>
@@ -458,5 +504,17 @@ const styles = StyleSheet.create({
   wkBal: { fontSize: 12, color: colors.sub, marginTop: 2 },
   wkAdd: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.track, alignItems: 'center', justifyContent: 'center' },
   wkAddText: { fontSize: 18, fontWeight: '700', color: colors.brand },
+  wkSum: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 4 },
+  wkSumLabel: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.ink },
+  wkSumAmt: { fontSize: 14, fontWeight: '800' },
+  wkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 2 },
+  wkIcons: { flex: 1, fontSize: 15, color: colors.warn },
+  chev: { fontSize: 22, color: colors.faint, fontWeight: '600', marginLeft: -4 },
+  scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
+  sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '82%', backgroundColor: colors.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26 },
+  grab: { width: 40, alignSelf: 'flex-start', marginTop: 2, height: 5, borderRadius: 3, backgroundColor: colors.line },
+  sheetTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingTop: 10 },
+  sheetX: { width: 34, height: 34, borderRadius: 17, backgroundColor: colors.track, alignItems: 'center', justifyContent: 'center', zIndex: 2 },
+  sheetXText: { fontSize: 14, fontWeight: '800', color: colors.sub },
   more: { fontSize: 13, fontWeight: '700', color: colors.brand, paddingTop: 6, paddingLeft: 4 },
 });
