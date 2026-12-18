@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { PaydayInfo } from '../lib/calendar';
-import { fromISO, money } from '../lib/format';
+import { fromISO, money, toISO } from '../lib/format';
 import { colors, tc } from '../lib/theme';
 import { Tap } from './ui';
 
@@ -20,8 +20,6 @@ export function PaydayCard({ p, accountName, budgetPerDay }: { p: PaydayInfo; ac
       </Tap>
     );
   }
-  const total = p.from ? Math.max(1, Math.round((fromISO(p.next.date).getTime() - fromISO(p.from).getTime()) / 86400000)) : 14;
-  const done = Math.min(1, Math.max(0, 1 - p.daysUntil / total));
   const shown = open ? p.bills : p.bills.slice(0, 3);
   const tight = p.free !== undefined && p.free < 0;
   const perDay = p.perDay ?? budgetPerDay;
@@ -42,28 +40,12 @@ export function PaydayCard({ p, accountName, budgetPerDay }: { p: PaydayInfo; ac
           </View>
         ) : null}
       </View>
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${Math.round(done * 100)}%` }]} />
-      </View>
+      <Timeline p={p} />
 
       {p.daysUntil > 0 ? (
         <>
-          <View style={styles.math}>
-            {p.balance !== undefined ? (
-              <>
-                <Row label={`${accountName ?? 'Bank'} now`} value={money(p.balance, { cents: true })} />
-                <Row label={`Due before payday (${p.bills.length})`} value={`−${money(p.billsTotal, { cents: true })}`} red />
-                <View style={styles.line} />
-                <Row label={tight ? 'Short before payday' : 'Free to spend'} value={money(p.free!, { cents: true })} strong bad={tight} />
-              </>
-            ) : (
-              <>
-                <Row label={`Due before payday (${p.bills.length})`} value={money(p.billsTotal, { cents: true })} />
-                <Text style={styles.note}>Per day uses what’s left in your spending budget. Add a bank balance to base it on your account.</Text>
-              </>
-            )}
-          </View>
-          {tight ? <Text style={[styles.note, { color: colors.bad }]}>⚠️ Your bills before payday are more than what’s in {accountName ?? 'the account'}. Consider moving money or delaying something.</Text> : null}
+          {p.balance === undefined ? <Text style={styles.note}>Per day uses what’s left in your spending budget. Add a bank balance to base it on your account.</Text> : null}
+          {tight ? <Text style={[styles.note, { color: colors.bad }]}>⚠️ Bills before payday are {money(-p.free!)} more than what’s in {accountName ?? 'the account'}.</Text> : p.free !== undefined ? <Text style={styles.note}>Based on {accountName ?? 'your account'} after the bills below.</Text> : null}
           {p.bills.length ? <Text style={styles.listHead}>Due before payday</Text> : null}
           {shown.map((b) => (
             <View key={b.key} style={styles.bill}>
@@ -88,14 +70,75 @@ export function PaydayCard({ p, accountName, budgetPerDay }: { p: PaydayInfo; ac
   );
 }
 
-function Row({ label, value, red, strong, bad }: { label: string; value: string; red?: boolean; strong?: boolean; bad?: boolean }) {
+/** Last payday → next payday: filled up to today, each bill on its date, the paycheck at the end. */
+function Timeline({ p }: { p: PaydayInfo }) {
+  const [w, setW] = useState(0);
+  const end = p.next!.date;
+  const start = p.from ?? plusISO(end, -14);
+  const span = Math.max(1, dayDiff(start, end));
+  const today = toISO(new Date());
+  const x = (iso: string) => Math.min(1, Math.max(0, dayDiff(start, iso) / span)) * w;
+  const todayX = x(today);
+  // Bills on the same or nearby days share a spot; still-waiting ones sit at today.
+  const groups: { x: number; date: string; amount: number; emojis: string[]; waiting: boolean }[] = [];
+  for (const b of p.bills) {
+    const bx = b.waiting ? todayX : x(b.date);
+    const g = groups.find((q) => Math.abs(q.x - bx) < 30);
+    if (g) {
+      g.amount += b.amount;
+      if (!g.emojis.includes(b.emoji)) g.emojis.push(b.emoji);
+      g.waiting = g.waiting || b.waiting;
+    } else groups.push({ x: bx, date: b.date, amount: b.amount, emojis: [b.emoji], waiting: b.waiting });
+  }
+  const H = 78;
+  const lineY = 44;
   return (
-    <View style={styles.row}>
-      <Text style={[styles.rowLabel, strong && { color: colors.ink, fontWeight: '800' }]}>{label}</Text>
-      <Text style={[styles.rowVal, red && { color: tc('#E5484D') }, strong && { fontSize: 17, fontWeight: '800', color: bad ? colors.bad : colors.good }]}>{value}</Text>
+    <View style={{ marginTop: 16 }}>
+      <View style={{ height: H, marginHorizontal: 14 }} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
+        {w > 0 ? (
+          <>
+            {/* the pay period */}
+            <View style={[styles.tlTrack, { top: lineY - 3, width: w }]} />
+            <View style={[styles.tlFill, { top: lineY - 3, width: todayX }]} />
+            {/* start dot */}
+            <View style={[styles.tlDot, { left: -6, top: lineY - 6, backgroundColor: colors.brand }]} />
+            {/* today */}
+            <View style={[styles.tlToday, { left: todayX - 1, top: lineY - 11 }]} />
+            <Text style={[styles.tlTodayText, { left: Math.min(Math.max(todayX - 30, -14), w - 46), top: lineY + 13 }]}>Today</Text>
+            {/* bills */}
+            {groups.map((g, i) => (
+              <React.Fragment key={i}>
+                <View style={[styles.tlBill, { left: g.x - 7, top: lineY - 7, backgroundColor: g.waiting ? colors.warn : tc('#E5484D') }]} />
+                <View style={[styles.tlBubble, { left: g.x - (g.emojis.length > 1 ? 22 : 15), top: 4, width: g.emojis.length > 1 ? 44 : 30 }]}>
+                  <Text style={{ fontSize: 13 }} numberOfLines={1}>
+                    {g.emojis.slice(0, 2).join('')}
+                  </Text>
+                </View>
+                <Text style={[styles.tlAmt, { left: g.x - 34, top: lineY + (Math.abs(g.x - todayX) < 36 ? 30 : 13) }]}>−{money(g.amount)}</Text>
+              </React.Fragment>
+            ))}
+            {/* payday */}
+            <View style={[styles.tlPay, { left: w - 15, top: lineY - 15 }]}>
+              <Text style={{ fontSize: 14 }}>💵</Text>
+            </View>
+          </>
+        ) : null}
+      </View>
+      <View style={styles.tlEnds}>
+        <Text style={styles.tlEnd}>Last paid · {short(start)}</Text>
+        <Text style={[styles.tlEnd, { color: colors.good }]}>Payday · {short(end)}</Text>
+      </View>
     </View>
   );
 }
+
+const dayDiff = (a: string, b: string) => Math.round((fromISO(b).getTime() - fromISO(a).getTime()) / 86400000);
+const plusISO = (iso: string, n: number) => {
+  const d = fromISO(iso);
+  d.setDate(d.getDate() + n);
+  return toISO(d);
+};
+const short = (iso: string) => fromISO(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 const styles = StyleSheet.create({
   card: { backgroundColor: colors.card, borderRadius: 22, padding: 16, marginTop: 14 },
@@ -106,14 +149,18 @@ const styles = StyleSheet.create({
   safe: { backgroundColor: colors.goodBg, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 8, alignItems: 'center' },
   safeBig: { fontSize: 20, fontWeight: '800', color: colors.good, letterSpacing: -0.5 },
   safeSub: { fontSize: 11, fontWeight: '700', color: colors.sub },
-  track: { height: 8, borderRadius: 4, backgroundColor: colors.track, marginTop: 14, overflow: 'hidden' },
-  fill: { height: 8, borderRadius: 4, backgroundColor: colors.brand },
-  math: { marginTop: 14, gap: 6 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  rowLabel: { fontSize: 14, color: colors.sub, fontWeight: '600' },
-  rowVal: { fontSize: 14, color: colors.ink, fontWeight: '700' },
-  line: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line, marginVertical: 2 },
   note: { fontSize: 12, color: colors.sub, marginTop: 8, lineHeight: 17 },
+  tlTrack: { position: 'absolute', left: 0, height: 6, borderRadius: 3, backgroundColor: colors.track },
+  tlFill: { position: 'absolute', left: 0, height: 6, borderRadius: 3, backgroundColor: colors.brand },
+  tlDot: { position: 'absolute', width: 12, height: 12, borderRadius: 6 },
+  tlToday: { position: 'absolute', width: 2, height: 22, borderRadius: 1, backgroundColor: colors.ink },
+  tlTodayText: { position: 'absolute', width: 60, textAlign: 'center', fontSize: 11, fontWeight: '800', color: colors.ink },
+  tlBill: { position: 'absolute', width: 14, height: 14, borderRadius: 7, borderWidth: 2.5, borderColor: colors.card },
+  tlBubble: { position: 'absolute', height: 26, borderRadius: 12, backgroundColor: colors.badBg, alignItems: 'center', justifyContent: 'center' },
+  tlAmt: { position: 'absolute', width: 68, textAlign: 'center', fontSize: 11, fontWeight: '800', color: tc('#E5484D') },
+  tlPay: { position: 'absolute', width: 30, height: 30, borderRadius: 15, backgroundColor: colors.goodBg, borderWidth: 2, borderColor: colors.good, alignItems: 'center', justifyContent: 'center' },
+  tlEnds: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 2 },
+  tlEnd: { fontSize: 11, fontWeight: '700', color: colors.sub },
   listHead: { fontSize: 12, fontWeight: '800', color: colors.sub, textTransform: 'uppercase', letterSpacing: 0.5, marginTop: 16 },
   bill: { flexDirection: 'row', alignItems: 'center', paddingTop: 10 },
   billTitle: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.ink },
