@@ -18,6 +18,9 @@ import { colors, tc, typeMeta, typeOrder } from '../../lib/theme';
 import { useSummary } from '../../lib/useSummary';
 import { refreshBell, useBell } from '../../lib/bell';
 
+/** Over-budget red that stays readable on the colored header. */
+const OVER_RED = '#FF6B6B';
+
 export default function Home() {
   const insets = useSafeAreaInsets();
   const unread = useBell((b) => b.unread);
@@ -100,7 +103,7 @@ export default function Home() {
         <View style={styles.heroRow}>
           <View style={{ flex: 1 }}>
             <Text style={styles.heroLabel}>{heroLabel}</Text>
-            <Text style={styles.heroBig} adjustsFontSizeToFit numberOfLines={1}>
+            <Text style={[styles.heroBig, over && { color: OVER_RED }]} adjustsFontSizeToFit numberOfLines={1}>
               {money(Math.abs(s.leftInBudget))}
             </Text>
             <Text style={styles.heroSub}>of {money(s.outBudget)} budgeted</Text>
