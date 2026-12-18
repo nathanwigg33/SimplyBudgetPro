@@ -142,7 +142,7 @@ function CatRow({ l, first }: { l: CatLine; first: boolean }) {
           <Text style={[styles.rowRight, { color: rc }]}>{right}</Text>
         </View>
         <Bar pct={l.budget ? l.actual / l.budget : 0} color={barColor} height={7} />
-        <Text style={styles.rowSub}>
+        <Text style={[styles.rowSub, !isIncome && l.status === 'over' && { color: colors.bad, fontWeight: '700' }]}>
           {money(l.actual)} of {money(l.budget)}
         </Text>
       </View>

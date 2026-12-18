@@ -52,13 +52,14 @@ export function MonthGlance({ billsTotal, billsLeft, incomeIn, incomeExpected, s
         pct={budget > 0 ? spent / budget : 0}
         color={over ? colors.bad : colors.brand}
         marker={monthPct}
+        alert={over}
       />
       {monthPct !== undefined ? <Text style={styles.legend}>┃ marks how far through the month you are</Text> : null}
     </View>
   );
 }
 
-function Bar({ emoji, name, value, note, noteColor, pct, color, marker }: { emoji: string; name: string; value: string; note: string; noteColor: string; pct: number; color: string; marker?: number }) {
+function Bar({ emoji, name, value, note, noteColor, pct, color, marker, alert }: { emoji: string; name: string; value: string; note: string; noteColor: string; pct: number; color: string; marker?: number; alert?: boolean }) {
   const w = `${Math.round(Math.min(1, Math.max(0, pct)) * 100)}%` as const;
   return (
     <View style={styles.bar}>
@@ -66,7 +67,7 @@ function Bar({ emoji, name, value, note, noteColor, pct, color, marker }: { emoj
         <Text style={styles.barName}>
           {emoji} {name}
         </Text>
-        <Text style={styles.barVal} numberOfLines={1}>
+        <Text style={[styles.barVal, alert && { color: colors.bad }]} numberOfLines={1}>
           {value}
         </Text>
       </View>
