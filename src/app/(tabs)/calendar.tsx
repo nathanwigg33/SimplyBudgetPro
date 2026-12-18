@@ -3,12 +3,11 @@ import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PaydayCard } from '../../components/PaydayCard';
-import { useSummary } from '../../lib/useSummary';
+import { MonthGlance } from '../../components/MonthGlance';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { TxnRow } from '../../components/TxnRow';
 import { Chip, Tap, tap } from '../../components/ui';
-import { balanceAccounts, buildMonth, CalDay, CalEvent, CalFilter, dayView, noSpendStreak, paydayInfo } from '../../lib/calendar';
+import { balanceAccounts, buildMonth, CalDay, CalEvent, CalFilter, dayView, noSpendStreak } from '../../lib/calendar';
 import { fromISO, money, monthKey, shiftMonth, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
 import { colors, tc } from '../../lib/theme';
@@ -79,8 +78,8 @@ export default function CalendarTab() {
   const otherMonth = view === 'week' ? [weekStart.slice(0, 7), weekEnd.slice(0, 7)].find((m) => m !== month) : undefined;
   const cal2 = useMemo(() => (otherMonth ? buildMonth(s, otherMonth, today, acctId) : undefined), [...deps, otherMonth]);
   const dayAt = (iso: string): CalDay | undefined => (iso.startsWith(month) ? cal : cal2)?.days.find((d) => d.date === iso);
-  const payday = useMemo(() => paydayInfo(s, today, acctId), [...deps]);
-  const summary = useSummary();
+  // Everyday spending (the "Spending" categories) and its budget; bills have their own bar.
+  const spendBudget = useMemo(() => s.categories.filter((c) => c.type === 'variable').reduce((a, c) => a + (c.budget || 0), 0), [s.categories]);
   const streak = useMemo(() => noSpendStreak(s, today), [s.categories, s.txns, today]);
 
   // Switching months: pick today if it's in view, else the 1st.
@@ -154,32 +153,23 @@ export default function CalendarTab() {
         </View>
       </LinearGradient>
 
-      {/* Month totals */}
-      <View style={styles.tiles}>
-        <View style={styles.tile}>
-          <Text style={styles.tileLabel}>🧾 Bills</Text>
-          <Text style={styles.tileBig}>{money(cal.billsTotal)}</Text>
-          <Text style={[styles.tileSub, cal.billsLeft > 0 && { color: colors.bad, fontWeight: '700' }]}>{cal.billsLeft > 0 ? `${money(cal.billsLeft)} left` : cal.billsTotal > 0 ? 'All paid ✓' : 'None'}</Text>
-        </View>
-        <View style={styles.tile}>
-          <Text style={styles.tileLabel}>💵 Income</Text>
-          <Text style={[styles.tileBig, { color: colors.good }]}>{money(cal.incomeReceived)}</Text>
-          <Text style={styles.tileSub}>{cal.incomeExpected > 0 ? `of ${money(cal.incomeExpected)} expected` : 'received'}</Text>
-        </View>
-        <View style={styles.tile}>
-          <Text style={styles.tileLabel}>🛍 Spent</Text>
-          <Text style={styles.tileBig}>{money(cal.spent)}</Text>
-          <Text style={styles.tileSub}>{month === today.slice(0, 7) ? 'so far' : month < today ? 'this month' : 'not yet'}</Text>
-        </View>
-      </View>
+      {/* This month at a glance */}
+      <MonthGlance
+        label={month === today.slice(0, 7) ? 'This month at a glance' : month < today ? 'That month at a glance' : 'Coming up that month'}
+        billsTotal={cal.billsTotal}
+        billsLeft={cal.billsLeft}
+        incomeIn={cal.incomeReceived}
+        incomeExpected={cal.incomeExpected}
+        spent={Math.round(cal.days.reduce((a, d) => a + d.fun, 0) * 100) / 100}
+        budget={spendBudget}
+        monthPct={month === today.slice(0, 7) ? Number(today.slice(8)) / cal.days.length : undefined}
+      />
 
       <View style={{ paddingHorizontal: 16 }}>
-        {/* Until next payday */}
-        {month <= today.slice(0, 7) || month === shiftMonth(today.slice(0, 7), 1) ? <PaydayCard p={payday} accountName={acct?.name} budgetPerDay={summary.safePerDay} /> : null}
         {acct && cal.lowest ? (
           <Tap onPress={() => accts.length > 1 && setAcctId(accts[(accts.findIndex((a) => a.id === acctId) + 1) % accts.length].id)} style={styles.balLine}>
             <Text style={styles.balText} numberOfLines={2}>
-              🏦 {acct.name}: <Text style={{ fontWeight: '800', color: colors.ink }}>{money(cal.days.find((d) => d.date === today)?.balance ?? payday.balance ?? 0)}</Text> now · lowest{' '}
+              🏦 {acct.name}: <Text style={{ fontWeight: '800', color: colors.ink }}>{money(cal.days.find((d) => d.date === today)?.balance ?? 0)}</Text> now · lowest{' '}
               <Text style={{ fontWeight: '800', color: cal.lowest.balance < 0 ? colors.bad : colors.ink }}>{money(cal.lowest.balance)}</Text> on {shortDay(cal.lowest.date)}
               {accts.length > 1 ? <Text style={{ color: colors.brand }}> · switch</Text> : null}
             </Text>
@@ -462,7 +452,7 @@ const styles = StyleSheet.create({
   tileLabel: { fontSize: 12, fontWeight: '700', color: colors.sub },
   tileBig: { fontSize: 18, fontWeight: '800', color: colors.ink, marginTop: 4, letterSpacing: -0.4 },
   tileSub: { fontSize: 11, color: colors.sub, marginTop: 2 },
-  balLine: { marginTop: 10, paddingHorizontal: 6 },
+  balLine: { marginTop: 12, paddingHorizontal: 6 },
   balText: { fontSize: 13, color: colors.sub, lineHeight: 18 },
   balRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 10 },
   balLabel: { fontSize: 13, fontWeight: '700', color: colors.sub, marginRight: 2 },
