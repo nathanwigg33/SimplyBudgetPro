@@ -315,3 +315,74 @@ export function buildMonth(s: Ledger, month: string, today: string, balanceAccou
     lowest,
   };
 }
+
+export interface PaydayInfo {
+  /** Next paycheck date not logged yet (today counts). */
+  next?: { date: string; amount: number; desc: string };
+  /** Start of this pay period (the last paycheck before `next`), for the progress bar. */
+  from?: string;
+  daysUntil: number;
+  /** Bills, loan/card payments and goal deposits still to come before payday (and any still waiting). */
+  bills: { key: string; date: string; title: string; emoji: string; amount: number; waiting: boolean }[];
+  billsTotal: number;
+  /** The chosen account's balance now, and what's left after those bills. */
+  balance?: number;
+  free?: number;
+  perDay?: number;
+}
+
+/** "Until next payday": when it is, what's due before it, and what's free to spend each day until then. */
+export function paydayInfo(s: CalLedger, today: string, accountId?: string): PaydayInfo {
+  const isLogged = makeIsLogged(s);
+  const pays = s.recurring.filter((r) => r.direction === 'in' && !r.paused && !r.contribTo);
+  let next: PaydayInfo['next'];
+  let from: string | undefined;
+  for (const r of pays) {
+    const open = occurrences(r, plusDays(today, -1), plusDays(today, 62), 40).find((d) => !isLogged(r, d));
+    if (open && (!next || open < next.date)) {
+      next = { date: open, amount: r.amount, desc: r.desc };
+      from = occurrences(r, plusDays(open, -40), plusDays(open, -1), 40).pop();
+    }
+  }
+  const end = next ? plusDays(next.date, -1) : plusDays(today, 30);
+  const daysUntil = next ? Math.max(0, Math.round((fromISO(next.date).getTime() - fromISO(today).getTime()) / 86400000)) : 0;
+  const acct = accountId ? s.accounts.find((a) => a.id === accountId) : undefined;
+  const bills: PaydayInfo['bills'] = [];
+  const cats = new Map(s.categories.map((c) => [c.id, c]));
+  for (const r of s.recurring) {
+    if (r.paused || r.direction !== 'out' || r.contribTo) continue;
+    // Only what comes out of this account (when one is picked).
+    if (acct && !(r.to?.type === 'account' && r.to.id === acct.id)) continue;
+    for (const date of occurrences(r, plusDays(today, -30), end, 40)) {
+      if (isLogged(r, date)) continue;
+      const amount = r.asTransfer && r.payDebt ? autopayAmount(s, r) : r.amount;
+      if (amount <= 0) continue;
+      const goal = r.goalId ? s.goals.find((g) => g.id === r.goalId) : undefined;
+      bills.push({ key: `${r.id}:${date}`, date, title: goal ? `Into ${goal.name}` : r.desc, emoji: goal?.emoji ?? cats.get(r.categoryId)?.emoji ?? '🧾', amount: r2(amount), waiting: date < today });
+    }
+  }
+  // Card and loan due dates with no automatic payment (the minimum).
+  if (!acct || !acct.kind || acct.kind !== 'credit') {
+    for (const debt of getDebts(s.accounts, s.worthItems, s.txns, s.transfers)) {
+      if (!debt.dueDay || s.recurring.some((r) => r.payDebt === debt.key) || debt.balance <= 0.005) continue;
+      for (let d = today; d <= end; d = plusDays(d, 1)) {
+        const last = new Date(fromISO(d).getFullYear(), fromISO(d).getMonth() + 1, 0).getDate();
+        if (Number(d.slice(8)) !== Math.min(debt.dueDay, last)) continue;
+        const since = plusDays(d, -20);
+        const paid = s.txns.some((t) => t.paysDebt === debt.key && t.date >= since) || s.transfers.some((t) => t.kind !== 'move' && refKey(t.to) === debt.key && t.date >= since);
+        if (!paid) bills.push({ key: `d:${debt.key}:${d}`, date: d, title: `${debt.name} (minimum)`, emoji: debt.emoji, amount: r2(Math.min(debt.min, debt.balance)), waiting: false });
+      }
+    }
+  }
+  bills.sort((a, b) => a.date.localeCompare(b.date) || b.amount - a.amount);
+  const billsTotal = r2(bills.reduce((a, b) => a + b.amount, 0));
+  const out: PaydayInfo = { next, from, daysUntil, bills, billsTotal };
+  if (acct && typeof acct.balance === 'number') {
+    out.balance = r2(accountBalance(acct, s.txns, s.transfers));
+    out.free = r2(out.balance - billsTotal);
+    // Today through the day before payday.
+    const days = Math.max(1, daysUntil);
+    out.perDay = r2(Math.max(0, out.free) / days);
+  }
+  return out;
+}

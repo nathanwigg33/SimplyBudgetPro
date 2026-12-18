@@ -3,11 +3,12 @@ import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BalanceChart } from '../../components/BalanceChart';
+import { PaydayCard } from '../../components/PaydayCard';
+import { useSummary } from '../../lib/useSummary';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { TxnRow } from '../../components/TxnRow';
 import { Chip, Tap, tap } from '../../components/ui';
-import { balanceAccounts, buildMonth, CalDay, CalEvent, CalFilter, dayView, noSpendStreak } from '../../lib/calendar';
+import { balanceAccounts, buildMonth, CalDay, CalEvent, CalFilter, dayView, noSpendStreak, paydayInfo } from '../../lib/calendar';
 import { fromISO, money, monthKey, shiftMonth, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
 import { colors, tc } from '../../lib/theme';
@@ -78,6 +79,8 @@ export default function CalendarTab() {
   const otherMonth = view === 'week' ? [weekStart.slice(0, 7), weekEnd.slice(0, 7)].find((m) => m !== month) : undefined;
   const cal2 = useMemo(() => (otherMonth ? buildMonth(s, otherMonth, today, acctId) : undefined), [...deps, otherMonth]);
   const dayAt = (iso: string): CalDay | undefined => (iso.startsWith(month) ? cal : cal2)?.days.find((d) => d.date === iso);
+  const payday = useMemo(() => paydayInfo(s, today, acctId), [...deps]);
+  const summary = useSummary();
   const streak = useMemo(() => noSpendStreak(s, today), [s.categories, s.txns, today]);
 
   // Switching months: pick today if it's in view, else the 1st.
@@ -124,7 +127,6 @@ export default function CalendarTab() {
     if (v === 'week') setWeekStart(weekOf(sel));
   }
 
-  const chartPoints = cal.days.filter((d) => d.balance !== undefined).map((d) => ({ day: Number(d.date.slice(8)), balance: d.balance! }));
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 50 }} showsVerticalScrollIndicator={false}>
@@ -172,16 +174,16 @@ export default function CalendarTab() {
       </View>
 
       <View style={{ paddingHorizontal: 16 }}>
-        {/* Balance chart */}
-        {acct && chartPoints.length > 1 ? <BalanceChart points={chartPoints} daysInMonth={cal.days.length} accountName={acct.name} /> : null}
-        {accts.length > 0 && month >= today.slice(0, 7) ? (
-          <View style={styles.balRow}>
-            <Text style={styles.balLabel}>Balance for:</Text>
-            {accts.map((a) => (
-              <Chip key={a.id} label={a.name} active={a.id === acctId} onPress={() => setAcctId(a.id)} />
-            ))}
-            <Chip label="Off" active={!acctId} onPress={() => setAcctId(undefined)} color={colors.sub} />
-          </View>
+        {/* Until next payday */}
+        {month <= today.slice(0, 7) || month === shiftMonth(today.slice(0, 7), 1) ? <PaydayCard p={payday} accountName={acct?.name} budgetPerDay={summary.safePerDay} /> : null}
+        {acct && cal.lowest ? (
+          <Tap onPress={() => accts.length > 1 && setAcctId(accts[(accts.findIndex((a) => a.id === acctId) + 1) % accts.length].id)} style={styles.balLine}>
+            <Text style={styles.balText} numberOfLines={2}>
+              🏦 {acct.name}: <Text style={{ fontWeight: '800', color: colors.ink }}>{money(cal.days.find((d) => d.date === today)?.balance ?? payday.balance ?? 0)}</Text> now · lowest{' '}
+              <Text style={{ fontWeight: '800', color: cal.lowest.balance < 0 ? colors.bad : colors.ink }}>{money(cal.lowest.balance)}</Text> on {shortDay(cal.lowest.date)}
+              {accts.length > 1 ? <Text style={{ color: colors.brand }}> · switch</Text> : null}
+            </Text>
+          </Tap>
         ) : null}
 
         {/* No-spend streak */}
@@ -460,6 +462,8 @@ const styles = StyleSheet.create({
   tileLabel: { fontSize: 12, fontWeight: '700', color: colors.sub },
   tileBig: { fontSize: 18, fontWeight: '800', color: colors.ink, marginTop: 4, letterSpacing: -0.4 },
   tileSub: { fontSize: 11, color: colors.sub, marginTop: 2 },
+  balLine: { marginTop: 10, paddingHorizontal: 6 },
+  balText: { fontSize: 13, color: colors.sub, lineHeight: 18 },
   balRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6, marginTop: 10 },
   balLabel: { fontSize: 13, fontWeight: '700', color: colors.sub, marginRight: 2 },
   streak: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.goodBg, borderRadius: 18, padding: 12, marginTop: 14 },
