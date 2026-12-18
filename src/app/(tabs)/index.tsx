@@ -201,7 +201,7 @@ export default function Home() {
                   <EmojiBadge emoji={l.cat.emoji} tint={typeMeta[l.cat.type].tint} size={38} />
                   <View style={{ flex: 1, marginLeft: 12 }}>
                     <Text style={styles.rowTitle}>{l.cat.name}</Text>
-                    <Text style={styles.rowSub}>
+                    <Text style={[styles.rowSub, l.status === 'over' && { color: colors.bad, fontWeight: '700' }]}>
                       {money(l.actual)} of {money(l.budget)}
                     </Text>
                   </View>
@@ -229,8 +229,8 @@ export default function Home() {
                 <Tap key={k} onPress={() => router.navigate('/budget')} style={[styles.typeCard, { backgroundColor: m.tint }]}>
                   <Text style={{ fontSize: 22 }}>{m.emoji}</Text>
                   <Text style={[styles.typeName, { color: m.color }]}>{m.label}</Text>
-                  <Text style={styles.typeVal}>{money(v.actual)}</Text>
-                  <Text style={styles.typeSub}>of {money(v.budget)}</Text>
+                  <Text style={[styles.typeVal, pct > 1 && { color: colors.bad }]}>{money(v.actual)}</Text>
+                  <Text style={[styles.typeSub, pct > 1 && { color: colors.bad, fontWeight: '700' }]}>of {money(v.budget)}</Text>
                   <View style={{ marginTop: 10 }}>
                     <Bar pct={pct} color={pct > 1 ? colors.bad : m.color} height={6} track="rgba(255,255,255,0.8)" />
                   </View>
@@ -253,7 +253,7 @@ export default function Home() {
                     </Text>
                     <Text style={[styles.rowAmt, l.budget > 0 && l.status === 'over' && { color: colors.bad }]}>
                       {money(l.actual)}
-                      {l.budget > 0 && <Text style={styles.rowOf}> / {money(l.budget)}</Text>}
+                      {l.budget > 0 && <Text style={[styles.rowOf, l.status === 'over' && { color: colors.bad }]}> / {money(l.budget)}</Text>}
                     </Text>
                   </View>
                   {l.budget > 0 ? (
