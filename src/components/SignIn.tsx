@@ -4,15 +4,19 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, S
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { APP_NAME } from '../lib/brand';
 import { useStore } from '../lib/store';
-import { signIn } from '../lib/sync';
+import { requestPasswordReset, resetPassword, signIn } from '../lib/sync';
 import { colors } from '../lib/theme';
 import { Tap, tap } from './ui';
 
-/** Shown whenever nobody is signed in. */
-export function SignIn() {
+/**
+ * Shown whenever nobody is signed in. Also handles "Forgot password?" (email a link) and the
+ * link itself (resetToken: choose a new password).
+ */
+export function SignIn({ resetToken, onResetDone }: { resetToken?: string; onResetDone?: () => void } = {}) {
   const insets = useSafeAreaInsets();
   const hasLocal = useStore((s) => s.onboarded && s.txns.length > 0);
-  const [mode, setMode] = useState<'login' | 'signup'>(hasLocal ? 'signup' : 'login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'reset'>(resetToken ? 'reset' : hasLocal ? 'signup' : 'login');
+  const [sent, setSent] = useState(false);
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
@@ -22,6 +26,8 @@ export function SignIn() {
 
   async function submit() {
     setErr('');
+    if (mode === 'forgot') return sendLink();
+    if (mode === 'reset') return choosePassword();
     if (!email.trim() || !pw) return setErr('Enter your email and password.');
     if (mode === 'signup' && pw.length < 8) return setErr('Use at least 8 characters for your password.');
     if (mode === 'signup' && pw !== pw2) return setErr('Those passwords don’t match.');
@@ -35,7 +41,44 @@ export function SignIn() {
     }
   }
 
+  async function sendLink() {
+    if (!email.trim()) return setErr('Enter the email you signed up with.');
+    setBusy(true);
+    try {
+      await requestPasswordReset(email);
+      setSent(true);
+      tap('success');
+    } catch (e: any) {
+      setErr(e?.message ?? 'Something went wrong.');
+    }
+    setBusy(false);
+  }
+
+  async function choosePassword() {
+    if (pw.length < 8) return setErr('Use at least 8 characters for your password.');
+    if (pw !== pw2) return setErr('Those passwords don’t match.');
+    setBusy(true);
+    try {
+      await resetPassword(resetToken!, pw);
+      tap('success');
+      onResetDone?.();
+    } catch (e: any) {
+      setErr(e?.message ?? 'Something went wrong.');
+      setBusy(false);
+    }
+  }
+
   const signup = mode === 'signup';
+  const forgot = mode === 'forgot';
+  const reset = mode === 'reset';
+  const newPw = signup || reset;
+  const tagline = reset
+    ? 'Choose a new password. You’ll be signed out everywhere else.'
+    : forgot
+      ? 'Forgot your password? We’ll email you a link to choose a new one.'
+      : signup
+        ? 'Create your account. Your budget syncs to every device you sign in on.'
+        : 'Welcome back. Sign in to pick up where you left off.';
 
   return (
     <LinearGradient colors={[colors.heroA, colors.heroB, colors.heroC]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1 }}>
@@ -48,10 +91,13 @@ export function SignIn() {
           <View style={{ alignItems: 'center' }}>
             <Image source={require('../../assets/logo.png')} style={styles.logo} accessibilityLabel={`${APP_NAME} logo`} />
             <Text style={styles.brand}>{APP_NAME}</Text>
-            <Text style={styles.tag}>{signup ? 'Create your account. Your budget syncs to every device you sign in on.' : 'Welcome back. Sign in to pick up where you left off.'}</Text>
+            <Text style={styles.tag}>{tagline}</Text>
           </View>
 
           <View style={styles.card}>
+            {forgot || reset ? (
+              <Text style={styles.cardTitle}>{reset ? '🔑 New password' : '🔑 Reset your password'}</Text>
+            ) : (
             <View style={styles.seg}>
               {(['login', 'signup'] as const).map((m) => (
                 <Tap key={m} onPress={() => (setMode(m), setErr(''))} style={[styles.segBtn, mode === m && styles.segOn]}>
@@ -59,7 +105,23 @@ export function SignIn() {
                 </Tap>
               ))}
             </View>
+            )}
 
+            {forgot && sent ? (
+              <View style={styles.sentBox}>
+                <Text style={{ fontSize: 34, textAlign: 'center' }}>📬</Text>
+                <Text style={styles.sentTitle}>Check your email</Text>
+                <Text style={styles.sentText}>
+                  If there’s an account for <Text style={{ fontWeight: '800', color: colors.ink }}>{email.trim()}</Text>, we just sent a link to choose a new password. It works for 1 hour. Not there? Check your spam or junk folder.
+                </Text>
+                <Tap onPress={() => setSent(false)} style={{ alignSelf: 'center', marginTop: 12 }}>
+                  <Text style={styles.link}>Send it again</Text>
+                </Tap>
+              </View>
+            ) : null}
+
+            {!reset && !(forgot && sent) ? (
+              <>
             <Text style={styles.label}>Email</Text>
             <TextInput
               value={email}
@@ -73,25 +135,34 @@ export function SignIn() {
               textContentType="emailAddress"
               style={styles.input}
             />
-            <Text style={styles.label}>Password</Text>
+              </>
+            ) : null}
+            {!forgot ? (
+              <>
+            <Text style={styles.label}>{reset ? 'New password' : 'Password'}</Text>
             <View style={styles.pwRow}>
               <TextInput
                 value={pw}
                 onChangeText={setPw}
-                placeholder={signup ? 'At least 8 characters' : 'Your password'}
+                placeholder={newPw ? 'At least 8 characters' : 'Your password'}
                 placeholderTextColor={colors.faint}
                 secureTextEntry={!show}
                 autoCapitalize="none"
-                autoComplete={signup ? 'new-password' : 'current-password'}
-                textContentType={signup ? 'newPassword' : 'password'}
-                onSubmitEditing={signup ? undefined : submit}
+                autoComplete={newPw ? 'new-password' : 'current-password'}
+                textContentType={newPw ? 'newPassword' : 'password'}
+                onSubmitEditing={newPw ? undefined : submit}
                 style={[styles.input, { flex: 1, minWidth: 0, width: 0, marginTop: 0 }]}
               />
               <Tap onPress={() => setShow(!show)} style={styles.showBtn}>
                 <Text style={styles.showText}>{show ? 'Hide' : 'Show'}</Text>
               </Tap>
             </View>
-            {signup && (
+            {mode === 'login' ? (
+              <Tap onPress={() => (setMode('forgot'), setErr(''), setSent(false))} style={{ alignSelf: 'flex-end', marginTop: 10, paddingVertical: 2 }}>
+                <Text style={styles.link}>Forgot password?</Text>
+              </Tap>
+            ) : null}
+            {newPw && (
               <>
                 <Text style={styles.label}>Confirm password</Text>
                 <TextInput
@@ -108,17 +179,22 @@ export function SignIn() {
                 />
               </>
             )}
+              </>
+            ) : null}
 
             {err ? <Text style={styles.err}>{err}</Text> : null}
 
-            <Tap onPress={busy ? () => {} : submit} style={[styles.primary, busy && { opacity: 0.7 }]}>
-              {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>{signup ? 'Create account' : 'Sign in'}</Text>}
-            </Tap>
+            {!(forgot && sent) ? (
+              <Tap onPress={busy ? () => {} : submit} style={[styles.primary, busy && { opacity: 0.7 }]}>
+                {busy ? <ActivityIndicator color="#fff" /> : <Text style={styles.primaryText}>{reset ? 'Save new password' : forgot ? 'Email me a reset link' : signup ? 'Create account' : 'Sign in'}</Text>}
+              </Tap>
+            ) : null}
 
-            {signup && hasLocal ? (
-              <Text style={styles.note}>💾 The budget already on this device will be moved into your new account.</Text>
-            ) : !signup ? (
-              <Text style={styles.note}>Forgot your password? Reset by email is coming soon.</Text>
+            {signup && hasLocal ? <Text style={styles.note}>💾 The budget already on this device will be moved into your new account.</Text> : null}
+            {forgot || reset ? (
+              <Tap onPress={() => (setMode('login'), setErr(''), setPw(''), setPw2(''), reset && onResetDone?.())} style={{ alignSelf: 'center', marginTop: 16 }}>
+                <Text style={styles.link}>‹ Back to sign in</Text>
+              </Tap>
             ) : null}
           </View>
         </ScrollView>
@@ -146,5 +222,10 @@ const styles = StyleSheet.create({
   err: { color: colors.bad, fontSize: 14, fontWeight: '600', marginTop: 14, textAlign: 'center' },
   primary: { height: 54, borderRadius: 16, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', marginTop: 18 },
   primaryText: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  cardTitle: { fontSize: 18, fontWeight: '800', color: colors.ink, textAlign: 'center', marginTop: 4 },
+  link: { fontSize: 14, fontWeight: '700', color: colors.brand },
+  sentBox: { backgroundColor: colors.bg, borderRadius: 18, padding: 16, marginTop: 16 },
+  sentTitle: { fontSize: 17, fontWeight: '800', color: colors.ink, textAlign: 'center', marginTop: 6 },
+  sentText: { fontSize: 14, color: colors.sub, textAlign: 'center', marginTop: 6, lineHeight: 20 },
   note: { fontSize: 13, color: colors.sub, textAlign: 'center', marginTop: 14, lineHeight: 18 },
 });

@@ -229,6 +229,18 @@ export async function signIn(mode: 'login' | 'signup', email: string, password: 
   await startSync();
 }
 
+/** Emails a "choose a new password" link (the server answers the same whether or not the account exists). */
+export async function requestPasswordReset(email: string) {
+  await api('/api/forgot', { method: 'POST', body: { email } });
+}
+
+/** Sets a new password from an emailed link, then signs in on this device. */
+export async function resetPassword(resetToken: string, password: string) {
+  const res = await api<{ token: string; email: string }>('/api/reset', { method: 'POST', body: { token: resetToken, password } });
+  useAuth.setState({ token: res.token, email: res.email });
+  await startSync();
+}
+
 /** Signs out and clears this device so the next person doesn't see the budget. */
 export async function signOut(opts: { skipServer?: boolean } = {}) {
   const t = token();

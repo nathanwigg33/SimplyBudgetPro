@@ -1,11 +1,11 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SignIn } from '../components/SignIn';
 import { useStore } from '../lib/store';
-import { startSync, useAuth, useSync } from '../lib/sync';
+import { signOut, startSync, useAuth, useSync } from '../lib/sync';
 import { refreshPush } from '../lib/push';
 import { refreshBell } from '../lib/bell';
 import { DESTINATIONS } from '../lib/nav';
@@ -14,12 +14,34 @@ import { colors, isDark, isNight, schemePref } from '../lib/theme';
 
 const TAB_PATHS = new Set(DESTINATIONS.map((d) => d.path));
 
+/** A "choose a new password" link from the reset email: /reset?token=… (web). */
+function linkResetToken() {
+  if (typeof window === 'undefined' || !window.location) return undefined;
+  if (window.location.pathname.replace(/\/+$/, '') !== '/reset') return undefined;
+  return new URLSearchParams(window.location.search).get('token') || undefined;
+}
+
 export default function RootLayout() {
   const storeReady = useStore((s) => s.hydrated);
   const authReady = useAuth((s) => s.hydrated);
   const token = useAuth((s) => s.token);
   const synced = useSync((s) => s.ready);
   const hydrated = storeReady && authReady;
+  const [resetToken, setResetToken] = useState(linkResetToken);
+  const [resetReady, setResetReady] = useState(false);
+  // A reset link opened while someone is signed in here: sign that account out first (it's saved),
+  // so the two budgets never mix.
+  useEffect(() => {
+    if (!resetToken || !hydrated || resetReady) return;
+    (async () => {
+      if (useAuth.getState().token) await signOut().catch(() => {});
+      setResetReady(true);
+    })();
+  }, [resetToken, hydrated, resetReady]);
+  function resetDone() {
+    if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
+    setResetToken(undefined);
+  }
 
   // On Automatic, switch between Colorful and Dark at 7am and 7pm.
   useEffect(() => {
@@ -60,7 +82,15 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      {hydrated && !token ? (
+      {resetToken ? (
+        resetReady ? (
+          <SignIn resetToken={resetToken} onResetDone={resetDone} />
+        ) : (
+          <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
+            <ActivityIndicator color={colors.brand} />
+          </View>
+        )
+      ) : hydrated && !token ? (
         <SignIn />
       ) : !hydrated || !synced ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>

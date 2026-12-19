@@ -3,11 +3,14 @@
  * reminders and push notifications (an hourly job works out each account's alerts).
  * Everything under /api/* lands here; every other path is the app itself (static files).
  */
+import { MailEnv, resetEmail, sendMail } from './mail';
 import { pushToUser, runAlertsFor, saveSubscription, vapidKeys } from './push';
 
-interface AppEnv {
+interface AppEnv extends MailEnv {
   DB: D1Database;
   ASSETS: Fetcher;
+  /** The app's name in emails (default "SimplyBudgetPro"). */
+  APP_NAME?: string;
 }
 
 const SESSION_DAYS = 365;
@@ -15,6 +18,8 @@ const PBKDF2_ITERATIONS = 100_000; // the most Workers allows
 const MAX_FAILED = 8; // failed sign-ins before a short lockout
 const LOCK_MINUTES = 15;
 const MAX_BODY = 8 * 1024 * 1024;
+const RESET_MINUTES = 60; // how long a "forgot password" link works
+const RESETS_PER_HOUR = 3; // emails per account per hour, so nobody can flood an inbox
 
 export default {
   async fetch(req: Request, env: AppEnv): Promise<Response> {
@@ -62,6 +67,8 @@ async function route(req: Request, env: AppEnv, url: URL): Promise<Response> {
   if (p === '/api/data' && m === 'GET') return getData(req, env, url);
   if (p === '/api/data' && m === 'PUT') return putData(req, env);
   if (p === '/api/password' && m === 'POST') return changePassword(req, env);
+  if (p === '/api/forgot' && m === 'POST') return forgotPassword(req, env, url);
+  if (p === '/api/reset' && m === 'POST') return resetPassword(req, env);
   if (p === '/api/account' && m === 'DELETE') return deleteAccount(req, env);
   // Notifications
   if (p === '/api/push/key' && m === 'GET') return json({ publicKey: (await vapidKeys(env, url.origin)).publicKey });
@@ -138,6 +145,61 @@ async function changePassword(req: Request, env: AppEnv) {
   return json({ ok: true });
 }
 
+// ---------- forgot password ----------
+
+/**
+ * Emails a one-time link to choose a new password. Always answers the same way, so nobody can
+ * use it to find out which emails have accounts.
+ */
+async function forgotPassword(req: Request, env: AppEnv, url: URL) {
+  const { email } = await body<{ email: string }>(req);
+  const e = normEmail(email);
+  const u = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(e).first<{ id: string }>();
+  if (u) {
+    const now = Date.now();
+    const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ? AND created_at > ?').bind(u.id, now - 3_600_000).first<{ n: number }>();
+    if ((recent?.n ?? 0) < RESETS_PER_HOUR) {
+      const token = randomB64(32);
+      await env.DB.prepare('INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)')
+        .bind(await sha256(token), u.id, now, now + RESET_MINUTES * 60_000)
+        .run();
+      // The link opens the app on the same site the request came from.
+      const link = `${url.origin}/reset?token=${encodeURIComponent(token)}`;
+      const mail = resetEmail(link, env.APP_NAME || 'SimplyBudgetPro');
+      await sendMail(env, { to: e, ...mail });
+    }
+    // Old links are no use to anyone.
+    await env.DB.prepare('DELETE FROM password_resets WHERE expires_at < ?').bind(now - 86_400_000).run();
+  } else {
+    await sha256(e); // similar timing either way
+  }
+  return json({ ok: true });
+}
+
+/** Sets a new password from an emailed link, signs out every device, and signs this one in. */
+async function resetPassword(req: Request, env: AppEnv) {
+  const { token, password } = await body<{ token: string; password: string }>(req);
+  const bad = new HttpError(400, 'This reset link has expired or was already used. Ask for a new one.');
+  if (!token || typeof token !== 'string' || token.length > 200) throw bad;
+  const th = await sha256(token);
+  const r = await env.DB.prepare('SELECT r.user_id, r.expires_at, r.used_at, u.email FROM password_resets r JOIN users u ON u.id = r.user_id WHERE r.token_hash = ?')
+    .bind(th)
+    .first<{ user_id: string; expires_at: number; used_at: number | null; email: string }>();
+  if (!r || r.used_at || r.expires_at < Date.now()) throw bad;
+  checkPassword(password);
+  const salt = randomB64(16);
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET pass_hash = ?, salt = ?, failed_logins = 0, locked_until = 0 WHERE id = ?').bind(await hashPassword(password, salt), salt, r.user_id),
+    // This link, and any other unused ones, stop working.
+    env.DB.prepare('UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL').bind(now, r.user_id),
+    // Whoever might have had the old password is signed out everywhere.
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(r.user_id),
+  ]);
+  const session = await newSession(env, r.user_id, req);
+  return json({ token: session, email: r.email });
+}
+
 async function deleteAccount(req: Request, env: AppEnv) {
   const u = await auth(req, env);
   const { password } = await body<{ password: string }>(req);
@@ -147,6 +209,7 @@ async function deleteAccount(req: Request, env: AppEnv) {
     env.DB.prepare('DELETE FROM user_data WHERE user_id = ?').bind(u.id),
     env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?').bind(u.id),
     env.DB.prepare('DELETE FROM alerts WHERE user_id = ?').bind(u.id),
+    env.DB.prepare('DELETE FROM password_resets WHERE user_id = ?').bind(u.id),
     env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(u.id),
     env.DB.prepare('DELETE FROM users WHERE id = ?').bind(u.id),
   ]);
