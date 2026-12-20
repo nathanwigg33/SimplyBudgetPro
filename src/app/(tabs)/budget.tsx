@@ -7,12 +7,14 @@ import { Bar, Card, Chip, EmojiBadge, Tap } from '../../components/ui';
 import { CatLine } from '../../lib/calc';
 import { money } from '../../lib/format';
 import { colors, tc, typeMeta, typeOrder } from '../../lib/theme';
+import { useWide } from '../../lib/layout';
 import { CategoryType } from '../../lib/types';
 import { useSummary } from '../../lib/useSummary';
 
 type Filter = 'all' | CategoryType;
 
 export default function Budget() {
+  const wide = useWide();
   const insets = useSafeAreaInsets();
   const s = useSummary();
   const [filter, setFilter] = useState<Filter>('all');
@@ -73,28 +75,50 @@ export default function Budget() {
         ))}
       </ScrollView>
 
-      {groups.map((k) => {
-        const lines = s.lines.filter((l) => l.cat.type === k && (showUnused || l.status !== 'none'));
-        if (!lines.length) return null;
-        const v = s.byType[k];
+      {(() => {
+        const renderGroup = (k: (typeof groups)[number]) => {
+            const lines = s.lines.filter((l) => l.cat.type === k && (showUnused || l.status !== 'none'));
+            if (!lines.length) return null;
+            const v = s.byType[k];
+            return (
+              <View key={k} style={{ marginTop: 18 }}>
+                <View style={styles.groupHead}>
+                  <Text style={styles.groupTitle}>
+                    {typeMeta[k].emoji}  {typeMeta[k].plural}
+                  </Text>
+                  <Text style={styles.groupSum}>
+                    {money(v.actual)} <Text style={{ color: colors.faint }}>/ {money(v.budget)}</Text>
+                  </Text>
+                </View>
+                <Card style={{ paddingVertical: 4 }}>
+                  {lines.map((l, i) => (
+                    <CatRow key={l.cat.id} l={l} first={i === 0} />
+                  ))}
+                </Card>
+              </View>
+            );
+        };
+        if (!wide) return groups.map(renderGroup);
+        // Computer: two columns, each group placed in whichever column is shorter so far.
+        const cols: (typeof groups)[] = [[], []];
+        const h = [0, 0];
+        for (const k of groups) {
+          const n = s.lines.filter((l) => l.cat.type === k && (showUnused || l.status !== 'none')).length;
+          if (!n) continue;
+          const c = h[0] <= h[1] ? 0 : 1;
+          cols[c].push(k);
+          h[c] += n + 2;
+        }
         return (
-          <View key={k} style={{ marginTop: 18 }}>
-            <View style={styles.groupHead}>
-              <Text style={styles.groupTitle}>
-                {typeMeta[k].emoji}  {typeMeta[k].plural}
-              </Text>
-              <Text style={styles.groupSum}>
-                {money(v.actual)} <Text style={{ color: colors.faint }}>/ {money(v.budget)}</Text>
-              </Text>
-            </View>
-            <Card style={{ paddingVertical: 4 }}>
-              {lines.map((l, i) => (
-                <CatRow key={l.cat.id} l={l} first={i === 0} />
-              ))}
-            </Card>
+          <View style={{ flexDirection: 'row', gap: 24, alignItems: 'flex-start' }}>
+            {cols.map((c, i) => (
+              <View key={i} style={{ flex: 1, minWidth: 0 }}>
+                {c.map(renderGroup)}
+              </View>
+            ))}
           </View>
         );
-      })}
+      })()}
 
       {unused > 0 && (
         <Tap onPress={() => setShowUnused((v) => !v)} style={{ alignItems: 'center', marginTop: 18 }}>

@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SignIn } from '../components/SignIn';
 import { useStore } from '../lib/store';
@@ -10,10 +10,24 @@ import { refreshPush } from '../lib/push';
 import { refreshBell } from '../lib/bell';
 import { installReadOnlyGuard, refreshPlan, setReadOnlyHandler } from '../lib/plan';
 import { DESTINATIONS } from '../lib/nav';
+import { useWide } from '../lib/layout';
 import { reloadApp } from '../lib/scheme';
 import { colors, isDark, isNight, schemePref } from '../lib/theme';
 
 const TAB_PATHS = new Set(DESTINATIONS.map((d) => d.path));
+
+/** Screens that slide up on a phone and open as a centered window on a computer. */
+const MODALS = new Set(['add', 'category', 'account', 'asset', 'security', 'transfer', 'recurring', 'recurring-edit', 'recurring-confirm', 'debt-edit', 'debt-detail', 'debt-plan', 'debt-autopay', 'contrib', 'more', 'goal', 'goal-edit', 'goal-move', 'notifications', 'alerts', 'plans']);
+
+/** Computer: a pop-up screen as a window over the dimmed page (click outside to close). */
+function CenteredWindow({ children }: { children: React.ReactNode }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(15, 14, 40, 0.45)' }}>
+      <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityLabel="Close" />
+      <View style={{ width: '92%', maxWidth: 580, height: '88%', maxHeight: 900, borderRadius: 24, overflow: 'hidden', backgroundColor: colors.bg, boxShadow: '0px 24px 60px rgba(10, 8, 40, 0.35)' } as any}>{children}</View>
+    </View>
+  );
+}
 
 // View only (trial over, no plan): changes are blocked and open the plans screen instead.
 installReadOnlyGuard();
@@ -37,6 +51,8 @@ export default function RootLayout() {
   const token = useAuth((s) => s.token);
   const synced = useSync((s) => s.ready);
   const hydrated = storeReady && authReady;
+  const wide = useWide();
+  const modal = (wide ? { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } } : { presentation: 'modal' }) as any;
   const [resetToken, setResetToken] = useState(linkResetToken);
   const [resetReady, setResetReady] = useState(false);
   // A reset link opened while someone is signed in here: sign that account out first (it's saved),
@@ -108,31 +124,39 @@ export default function RootLayout() {
           <ActivityIndicator color={colors.brand} />
         </View>
       ) : (
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+        <Stack
+          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}
+          screenLayout={
+            wide
+              ? ({ children, route }: { children: React.ReactNode; route: { name: string } }) =>
+                  MODALS.has(route.name) ? <CenteredWindow>{children}</CenteredWindow> : (children as React.ReactElement)
+              : undefined
+          }
+        >
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="welcome" options={{ gestureEnabled: false, animation: 'fade' }} />
           <Stack.Screen name="setup" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="add" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="category" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="account" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="asset" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="security" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="transfer" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="recurring" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="recurring-edit" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="recurring-confirm" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="debt-edit" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="debt-detail" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="debt-plan" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="debt-autopay" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="contrib" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="more" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="goal" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="goal-edit" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="goal-move" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="notifications" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="alerts" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="plans" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="add" options={modal} />
+          <Stack.Screen name="category" options={modal} />
+          <Stack.Screen name="account" options={modal} />
+          <Stack.Screen name="asset" options={modal} />
+          <Stack.Screen name="security" options={modal} />
+          <Stack.Screen name="transfer" options={modal} />
+          <Stack.Screen name="recurring" options={modal} />
+          <Stack.Screen name="recurring-edit" options={modal} />
+          <Stack.Screen name="recurring-confirm" options={modal} />
+          <Stack.Screen name="debt-edit" options={modal} />
+          <Stack.Screen name="debt-detail" options={modal} />
+          <Stack.Screen name="debt-plan" options={modal} />
+          <Stack.Screen name="debt-autopay" options={modal} />
+          <Stack.Screen name="contrib" options={modal} />
+          <Stack.Screen name="more" options={modal} />
+          <Stack.Screen name="goal" options={modal} />
+          <Stack.Screen name="goal-edit" options={modal} />
+          <Stack.Screen name="goal-move" options={modal} />
+          <Stack.Screen name="notifications" options={modal} />
+          <Stack.Screen name="alerts" options={modal} />
+          <Stack.Screen name="plans" options={modal} />
         </Stack>
       )}
     </SafeAreaProvider>

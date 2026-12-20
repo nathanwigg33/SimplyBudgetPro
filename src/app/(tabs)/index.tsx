@@ -9,6 +9,7 @@ import { DebtDueList } from '../../components/DebtDue';
 import { FinishSetup } from '../../components/FinishSetup';
 import { PlanBanner } from '../../components/PlanBanner';
 import { useIsPro } from '../../lib/plan';
+import { useWide } from '../../lib/layout';
 import { GoalCard } from '../../components/GoalCard';
 import { Icon } from '../../components/Icon';
 import { DueList, RecurringRow } from '../../components/RecurringBits';
@@ -27,6 +28,7 @@ export default function Home() {
   const insets = useSafeAreaInsets();
   const unread = useBell((b) => b.unread);
   const pro = useIsPro();
+  const wide = useWide();
   useEffect(() => {
     void refreshBell();
   }, []);
@@ -70,6 +72,233 @@ export default function Home() {
     if (s.isCurrent && pace > elapsed + 0.15) mood = { text: 'Everyday spending is running fast', color: colors.warn, bg: colors.warnBg };
     else if (s.isPast) mood = s.leftInBudget >= 0 ? { text: 'Finished under budget 🎉', color: colors.good, bg: colors.goodBg } : mood;
   }
+
+  // Computer: summary, where it's going and top categories on the left; what's due, heads-up, goals and recent on the right.
+  const summaryBlock = (
+    <>
+      {/* Income / Spent / Left over */}
+      <View style={styles.trio}>
+        <Card style={styles.mini}>
+          <Text style={styles.miniLabel}>💰 Income</Text>
+          <Text style={styles.miniVal} adjustsFontSizeToFit numberOfLines={1}>
+            {money(s.income)}
+          </Text>
+          <Text style={styles.miniSub}>so far</Text>
+          <View style={styles.planLine} />
+          <Text style={styles.planVal} adjustsFontSizeToFit numberOfLines={1}>
+            {money(s.incomeBudget)}
+          </Text>
+          <Text style={styles.miniSub}>planned</Text>
+        </Card>
+        <Card style={styles.mini}>
+          <Text style={styles.miniLabel}>🧾 Spent</Text>
+          <Text style={styles.miniVal} adjustsFontSizeToFit numberOfLines={1}>
+            {money(s.spent)}
+          </Text>
+          <Text style={styles.miniSub}>so far</Text>
+          <View style={styles.planLine} />
+          <Text style={styles.planVal} adjustsFontSizeToFit numberOfLines={1}>
+            {money(s.outBudget)}
+          </Text>
+          <Text style={styles.miniSub}>planned</Text>
+        </Card>
+        <Card style={[styles.mini, { backgroundColor: plannedLeft < 0 ? colors.badBg : colors.goodBg }]}>
+          <Text style={styles.miniLabel}>🏆 Left over</Text>
+          <Text style={[styles.miniVal, { color: s.leftOver < 0 ? colors.bad : colors.good }]} adjustsFontSizeToFit numberOfLines={1}>
+            {money(s.leftOver)}
+          </Text>
+          <Text style={styles.miniSub}>so far</Text>
+          <View style={styles.planLine} />
+          <Text style={[styles.planVal, { color: plannedLeft < 0 ? colors.bad : colors.good }]} adjustsFontSizeToFit numberOfLines={1}>
+            {money(plannedLeft)}
+          </Text>
+          <Text style={styles.miniSub}>planned</Text>
+        </Card>
+      </View>
+      {plannedLeft < 0 && (
+        <Text style={styles.planWarn}>Your plan spends {money(-plannedLeft)} more than you plan to earn. Adjust budgets on the Budget tab.</Text>
+      )}
+
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingHorizontal: 4 }}>
+        <Pill label={mood.text} color={mood.color} bg={mood.bg} />
+        {s.daysSoFar > 0 && <Text style={styles.avg}>  Avg {money(s.avgPerDay)}/day so far</Text>}
+      </View>
+
+      <PlanBanner />
+      <FinishSetup />
+    </>
+  );
+  const dueBlock = (
+    <>
+      {/* Recurring: anything waiting for an OK, then what's coming in the next week (Pro) */}
+      {pro ? <DueList heading /> : null}
+      {pro ? <DebtDueList /> : null}
+      {pro && upcoming.length > 0 && (
+        <>
+          <SectionTitle
+            right={
+              <Tap onPress={() => router.push('/recurring')}>
+                <Text style={{ color: colors.brand, fontWeight: '700', fontSize: 14 }}>See all</Text>
+              </Tap>
+            }
+          >
+            Coming up
+          </SectionTitle>
+          <Card style={{ paddingVertical: 2 }}>
+            {upcoming.map((r, i) => (
+              <RecurringRow key={r.id} r={r} first={i === 0} />
+            ))}
+          </Card>
+        </>
+      )}
+    </>
+  );
+  const headsBlock = (
+    <>
+      {/* Heads up */}
+      {watch.length > 0 && (
+        <>
+          <SectionTitle>Heads up</SectionTitle>
+          <Card style={{ paddingVertical: 8 }}>
+            {watch.map((l, i) => (
+              <Tap key={l.cat.id} onPress={() => router.push({ pathname: '/category', params: { id: l.cat.id } })} style={[styles.watchRow, i > 0 && styles.divider]}>
+                <EmojiBadge emoji={l.cat.emoji} tint={typeMeta[l.cat.type].tint} size={38} />
+                <View style={{ flex: 1, marginLeft: 12 }}>
+                  <Text style={styles.rowTitle}>{l.cat.name}</Text>
+                  <Text style={[styles.rowSub, l.status === 'over' && { color: colors.bad, fontWeight: '700' }]}>
+                    {money(l.actual)} of {money(l.budget)}
+                  </Text>
+                </View>
+                <Pill
+                  label={l.status === 'over' ? `${money(-l.left)} over` : `${money(l.left)} left`}
+                  color={l.status === 'over' ? colors.bad : colors.warn}
+                  bg={l.status === 'over' ? colors.badBg : colors.warnBg}
+                />
+              </Tap>
+            ))}
+          </Card>
+        </>
+      )}
+    </>
+  );
+  const typeBlock = (
+    <>
+      {/* By type */}
+      <SectionTitle>Where it's going</SectionTitle>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
+        {typeOrder
+          .filter((k) => k !== 'income' && (s.byType[k].budget > 0 || s.byType[k].actual > 0))
+          .map((k) => {
+            const m = typeMeta[k];
+            const v = s.byType[k];
+            const pct = v.budget > 0 ? v.actual / v.budget : 0;
+            return (
+              <Tap key={k} onPress={() => router.navigate('/budget')} style={[styles.typeCard, { backgroundColor: m.tint }]}>
+                <Text style={{ fontSize: 22 }}>{m.emoji}</Text>
+                <Text style={[styles.typeName, { color: m.color }]}>{m.label}</Text>
+                <Text style={[styles.typeVal, pct > 1 && { color: colors.bad }]}>{money(v.actual)}</Text>
+                <Text style={[styles.typeSub, pct > 1 && { color: colors.bad, fontWeight: '700' }]}>of {money(v.budget)}</Text>
+                <View style={{ marginTop: 10 }}>
+                  <Bar pct={pct} color={pct > 1 ? colors.bad : m.color} height={6} track="rgba(255,255,255,0.8)" />
+                </View>
+              </Tap>
+            );
+          })}
+      </ScrollView>
+    </>
+  );
+  const topBlock = (
+    <>
+      {/* Top categories */}
+      {top.length > 0 && (
+        <>
+          <SectionTitle>Top categories</SectionTitle>
+          <Card>
+            {top.map((l, i) => (
+              <View key={l.cat.id} style={[{ paddingVertical: 9 }, i > 0 && styles.divider]}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
+                  <Text style={{ fontSize: 16, width: 28 }}>{l.cat.emoji}</Text>
+                  <Text style={[styles.rowTitle, { flex: 1 }]} numberOfLines={1}>
+                    {l.cat.name}
+                  </Text>
+                  <Text style={[styles.rowAmt, l.budget > 0 && l.status === 'over' && { color: colors.bad }]}>
+                    {money(l.actual)}
+                    {l.budget > 0 && <Text style={[styles.rowOf, l.status === 'over' && { color: colors.bad }]}> / {money(l.budget)}</Text>}
+                  </Text>
+                </View>
+                {l.budget > 0 ? (
+                  // How much of this category's own budget is used.
+                  <Bar
+                    pct={Math.min(1, l.actual / l.budget)}
+                    color={l.status === 'over' ? colors.bad : l.status === 'near' ? colors.warn : typeMeta[l.cat.type].color}
+                    height={6}
+                  />
+                ) : (
+                  <Text style={styles.noBudget}>No budget set</Text>
+                )}
+                {l.budget > 0 && l.status === 'over' && <Text style={styles.overNote}>Over by {money(l.actual - l.budget)}</Text>}
+              </View>
+            ))}
+          </Card>
+        </>
+      )}
+    </>
+  );
+  const goalsBlock = (
+    <>
+      {/* Savings goals */}
+      {pro && homeGoals.length > 0 && (
+        <>
+          <SectionTitle
+            right={
+              <Tap onPress={() => router.navigate('/goals')}>
+                <Text style={styles.link}>See all</Text>
+              </Tap>
+            }
+          >
+            Goals
+          </SectionTitle>
+          {homeGoals.map((g) => (
+            <GoalCard key={g.id} g={g} compact />
+          ))}
+        </>
+      )}
+    </>
+  );
+  const recentBlock = (
+    <>
+      {/* Recent */}
+      <SectionTitle
+        right={
+          <Tap onPress={() => router.navigate('/activity')}>
+            <Text style={styles.link}>See all</Text>
+          </Tap>
+        }
+      >
+        Recent
+      </SectionTitle>
+      <Card style={{ paddingVertical: 6 }}>
+        {recent.length === 0 ? (
+          <View style={{ alignItems: 'center', paddingVertical: 26 }}>
+            <Text style={{ fontSize: 34 }}>🌱</Text>
+            <Text style={[styles.rowTitle, { marginTop: 8 }]}>Nothing logged this month</Text>
+            <Text style={styles.rowSub}>Tap the + button to add your first one</Text>
+          </View>
+        ) : (
+          recent.map((t, i) => (
+            <View key={t.id} style={i > 0 ? styles.divider : undefined}>
+              <TxnRow
+                t={t}
+                cat={s.lines.find((l) => l.cat.id === t.categoryId)?.cat}
+                acct={accounts.find((a) => a.id === t.accountId)}
+                showDate={shortDate(t.date)}
+              />
+            </View>
+          ))
+        )}
+      </Card>
+    </>
+  );
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
@@ -127,215 +356,39 @@ export default function Home() {
       </LinearGradient>
 
       <View style={styles.body}>
-        {/* Income / Spent / Left over */}
-        <View style={styles.trio}>
-          <Card style={styles.mini}>
-            <Text style={styles.miniLabel}>💰 Income</Text>
-            <Text style={styles.miniVal} adjustsFontSizeToFit numberOfLines={1}>
-              {money(s.income)}
-            </Text>
-            <Text style={styles.miniSub}>so far</Text>
-            <View style={styles.planLine} />
-            <Text style={styles.planVal} adjustsFontSizeToFit numberOfLines={1}>
-              {money(s.incomeBudget)}
-            </Text>
-            <Text style={styles.miniSub}>planned</Text>
-          </Card>
-          <Card style={styles.mini}>
-            <Text style={styles.miniLabel}>🧾 Spent</Text>
-            <Text style={styles.miniVal} adjustsFontSizeToFit numberOfLines={1}>
-              {money(s.spent)}
-            </Text>
-            <Text style={styles.miniSub}>so far</Text>
-            <View style={styles.planLine} />
-            <Text style={styles.planVal} adjustsFontSizeToFit numberOfLines={1}>
-              {money(s.outBudget)}
-            </Text>
-            <Text style={styles.miniSub}>planned</Text>
-          </Card>
-          <Card style={[styles.mini, { backgroundColor: plannedLeft < 0 ? colors.badBg : colors.goodBg }]}>
-            <Text style={styles.miniLabel}>🏆 Left over</Text>
-            <Text style={[styles.miniVal, { color: s.leftOver < 0 ? colors.bad : colors.good }]} adjustsFontSizeToFit numberOfLines={1}>
-              {money(s.leftOver)}
-            </Text>
-            <Text style={styles.miniSub}>so far</Text>
-            <View style={styles.planLine} />
-            <Text style={[styles.planVal, { color: plannedLeft < 0 ? colors.bad : colors.good }]} adjustsFontSizeToFit numberOfLines={1}>
-              {money(plannedLeft)}
-            </Text>
-            <Text style={styles.miniSub}>planned</Text>
-          </Card>
-        </View>
-        {plannedLeft < 0 && (
-          <Text style={styles.planWarn}>Your plan spends {money(-plannedLeft)} more than you plan to earn. Adjust budgets on the Budget tab.</Text>
-        )}
-
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingHorizontal: 4 }}>
-          <Pill label={mood.text} color={mood.color} bg={mood.bg} />
-          {s.daysSoFar > 0 && <Text style={styles.avg}>  Avg {money(s.avgPerDay)}/day so far</Text>}
-        </View>
-
-        <PlanBanner />
-        <FinishSetup />
-
-        {/* Recurring: anything waiting for an OK, then what's coming in the next week (Pro) */}
-        {pro ? <DueList heading /> : null}
-        {pro ? <DebtDueList /> : null}
-        {pro && upcoming.length > 0 && (
-          <>
-            <SectionTitle
-              right={
-                <Tap onPress={() => router.push('/recurring')}>
-                  <Text style={{ color: colors.brand, fontWeight: '700', fontSize: 14 }}>See all</Text>
-                </Tap>
-              }
-            >
-              Coming up
-            </SectionTitle>
-            <Card style={{ paddingVertical: 2 }}>
-              {upcoming.map((r, i) => (
-                <RecurringRow key={r.id} r={r} first={i === 0} />
-              ))}
-            </Card>
-          </>
-        )}
-
-        {/* Heads up */}
-        {watch.length > 0 && (
-          <>
-            <SectionTitle>Heads up</SectionTitle>
-            <Card style={{ paddingVertical: 8 }}>
-              {watch.map((l, i) => (
-                <Tap key={l.cat.id} onPress={() => router.push({ pathname: '/category', params: { id: l.cat.id } })} style={[styles.watchRow, i > 0 && styles.divider]}>
-                  <EmojiBadge emoji={l.cat.emoji} tint={typeMeta[l.cat.type].tint} size={38} />
-                  <View style={{ flex: 1, marginLeft: 12 }}>
-                    <Text style={styles.rowTitle}>{l.cat.name}</Text>
-                    <Text style={[styles.rowSub, l.status === 'over' && { color: colors.bad, fontWeight: '700' }]}>
-                      {money(l.actual)} of {money(l.budget)}
-                    </Text>
-                  </View>
-                  <Pill
-                    label={l.status === 'over' ? `${money(-l.left)} over` : `${money(l.left)} left`}
-                    color={l.status === 'over' ? colors.bad : colors.warn}
-                    bg={l.status === 'over' ? colors.badBg : colors.warnBg}
-                  />
-                </Tap>
-              ))}
-            </Card>
-          </>
-        )}
-
-        {/* By type */}
-        <SectionTitle>Where it's going</SectionTitle>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
-          {typeOrder
-            .filter((k) => k !== 'income' && (s.byType[k].budget > 0 || s.byType[k].actual > 0))
-            .map((k) => {
-              const m = typeMeta[k];
-              const v = s.byType[k];
-              const pct = v.budget > 0 ? v.actual / v.budget : 0;
-              return (
-                <Tap key={k} onPress={() => router.navigate('/budget')} style={[styles.typeCard, { backgroundColor: m.tint }]}>
-                  <Text style={{ fontSize: 22 }}>{m.emoji}</Text>
-                  <Text style={[styles.typeName, { color: m.color }]}>{m.label}</Text>
-                  <Text style={[styles.typeVal, pct > 1 && { color: colors.bad }]}>{money(v.actual)}</Text>
-                  <Text style={[styles.typeSub, pct > 1 && { color: colors.bad, fontWeight: '700' }]}>of {money(v.budget)}</Text>
-                  <View style={{ marginTop: 10 }}>
-                    <Bar pct={pct} color={pct > 1 ? colors.bad : m.color} height={6} track="rgba(255,255,255,0.8)" />
-                  </View>
-                </Tap>
-              );
-            })}
-        </ScrollView>
-
-        {/* Top categories */}
-        {top.length > 0 && (
-          <>
-            <SectionTitle>Top categories</SectionTitle>
-            <Card>
-              {top.map((l, i) => (
-                <View key={l.cat.id} style={[{ paddingVertical: 9 }, i > 0 && styles.divider]}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                    <Text style={{ fontSize: 16, width: 28 }}>{l.cat.emoji}</Text>
-                    <Text style={[styles.rowTitle, { flex: 1 }]} numberOfLines={1}>
-                      {l.cat.name}
-                    </Text>
-                    <Text style={[styles.rowAmt, l.budget > 0 && l.status === 'over' && { color: colors.bad }]}>
-                      {money(l.actual)}
-                      {l.budget > 0 && <Text style={[styles.rowOf, l.status === 'over' && { color: colors.bad }]}> / {money(l.budget)}</Text>}
-                    </Text>
-                  </View>
-                  {l.budget > 0 ? (
-                    // How much of this category's own budget is used.
-                    <Bar
-                      pct={Math.min(1, l.actual / l.budget)}
-                      color={l.status === 'over' ? colors.bad : l.status === 'near' ? colors.warn : typeMeta[l.cat.type].color}
-                      height={6}
-                    />
-                  ) : (
-                    <Text style={styles.noBudget}>No budget set</Text>
-                  )}
-                  {l.budget > 0 && l.status === 'over' && <Text style={styles.overNote}>Over by {money(l.actual - l.budget)}</Text>}
-                </View>
-              ))}
-            </Card>
-          </>
-        )}
-
-        {/* Savings goals */}
-        {pro && homeGoals.length > 0 && (
-          <>
-            <SectionTitle
-              right={
-                <Tap onPress={() => router.navigate('/goals')}>
-                  <Text style={styles.link}>See all</Text>
-                </Tap>
-              }
-            >
-              Goals
-            </SectionTitle>
-            {homeGoals.map((g) => (
-              <GoalCard key={g.id} g={g} compact />
-            ))}
-          </>
-        )}
-
-        {/* Recent */}
-        <SectionTitle
-          right={
-            <Tap onPress={() => router.navigate('/activity')}>
-              <Text style={styles.link}>See all</Text>
-            </Tap>
-          }
-        >
-          Recent
-        </SectionTitle>
-        <Card style={{ paddingVertical: 6 }}>
-          {recent.length === 0 ? (
-            <View style={{ alignItems: 'center', paddingVertical: 26 }}>
-              <Text style={{ fontSize: 34 }}>🌱</Text>
-              <Text style={[styles.rowTitle, { marginTop: 8 }]}>Nothing logged this month</Text>
-              <Text style={styles.rowSub}>Tap the + button to add your first one</Text>
+        {wide ? (
+          <View style={styles.cols}>
+            <View style={styles.col}>
+              {summaryBlock}
+              {typeBlock}
+              {topBlock}
             </View>
-          ) : (
-            recent.map((t, i) => (
-              <View key={t.id} style={i > 0 ? styles.divider : undefined}>
-                <TxnRow
-                  t={t}
-                  cat={s.lines.find((l) => l.cat.id === t.categoryId)?.cat}
-                  acct={accounts.find((a) => a.id === t.accountId)}
-                  showDate={shortDate(t.date)}
-                />
-              </View>
-            ))
-          )}
-        </Card>
+            <View style={styles.col}>
+              {dueBlock}
+              {headsBlock}
+              {goalsBlock}
+              {recentBlock}
+            </View>
+          </View>
+        ) : (
+          <>
+            {summaryBlock}
+            {dueBlock}
+            {headsBlock}
+            {typeBlock}
+            {topBlock}
+            {goalsBlock}
+            {recentBlock}
+          </>
+        )}
       </View>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
+  cols: { flexDirection: 'row', gap: 24, alignItems: 'flex-start' },
+  col: { flex: 1, minWidth: 0 },
   hero: { paddingHorizontal: 22, paddingBottom: 30, borderBottomLeftRadius: 34, borderBottomRightRadius: 34, overflow: 'hidden' },
   blobA: { position: 'absolute', width: 260, height: 260, borderRadius: 130, backgroundColor: 'rgba(255,255,255,0.08)', top: -90, right: -80 },
   blobB: { position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(255,255,255,0.06)', bottom: -70, left: -40 },

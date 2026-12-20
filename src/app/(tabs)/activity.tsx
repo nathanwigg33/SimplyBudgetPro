@@ -5,6 +5,7 @@ import { Icon } from '../../components/Icon';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { TransferRow } from '../../components/TransferList';
 import { TxnRow } from '../../components/TxnRow';
+import { useWide } from '../../lib/layout';
 import { Chip, Tap } from '../../components/ui';
 import { activeCount, customLabel, filterActivity, Filters, Hit, KIND_LABEL, KindKey, RANGE_LABEL, RangeKey, totals } from '../../lib/activityFilter';
 import { dayLabel, fromISO, money, monthLabel, shortDate, toISO } from '../../lib/format';
@@ -52,6 +53,7 @@ function DateStepper({ label, value, onChange }: { label: string; value: string;
 }
 
 export default function Activity() {
+  const wide = useWide();
   const insets = useSafeAreaInsets();
   const txns = useStore((s) => s.txns);
   const categories = useStore((s) => s.categories);
@@ -236,6 +238,16 @@ export default function Activity() {
         keyExtractor={(r) => (r.t ? r.t.id : `x-${r.x!.id}`)}
         stickySectionHeadersEnabled={false}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
+        ListHeaderComponent={
+          wide && sections.length ? (
+            <View style={styles.thead}>
+              <Text style={[styles.th, { flex: 2.2, marginLeft: 54 }]}>Description</Text>
+              <Text style={[styles.th, { flex: 1.3 }]}>Category</Text>
+              <Text style={[styles.th, { flex: 1.3 }]}>Account</Text>
+              <Text style={[styles.th, { width: 120, textAlign: 'right' }]}>Amount</Text>
+            </View>
+          ) : undefined
+        }
         renderSectionHeader={({ section }) => (
           <View style={styles.dayHead}>
             <Text style={styles.day}>{dayLabel(section.date)}</Text>
@@ -252,7 +264,7 @@ export default function Activity() {
             ]}
           >
             {item.t ? (
-              <TxnRow t={item.t} cat={categories.find((c) => c.id === item.t!.categoryId)} acct={accounts.find((a) => a.id === item.t!.accountId)} />
+              <TxnRow t={item.t} cat={categories.find((c) => c.id === item.t!.categoryId)} acct={accounts.find((a) => a.id === item.t!.accountId)} table={wide} />
             ) : (
               <TransferRow t={item.x!} first />
             )}
@@ -336,6 +348,8 @@ export default function Activity() {
 }
 
 const styles = StyleSheet.create({
+  thead: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingTop: 14, paddingBottom: 2 },
+  th: { fontSize: 12, fontWeight: '800', color: colors.faint, textTransform: 'uppercase', letterSpacing: 0.6 },
   h1: { fontSize: 32, fontWeight: '800', color: colors.ink, letterSpacing: -0.8 },
   search: { flex: 1, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 16, paddingHorizontal: 14, height: 46, ...shadow },
   searchInput: { flex: 1, minWidth: 0, marginLeft: 10, fontSize: 16, color: colors.ink, outlineStyle: 'none' } as any,
