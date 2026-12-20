@@ -67,6 +67,8 @@ async function route(req: Request, env: AppEnv, url: URL): Promise<Response> {
   if (p === '/api/data' && m === 'GET') return getData(req, env, url);
   if (p === '/api/data' && m === 'PUT') return putData(req, env);
   if (p === '/api/password' && m === 'POST') return changePassword(req, env);
+  // Setup check: can the server send email? (Says yes/no only; never shows the key.)
+  if (p === '/api/health' && m === 'GET') return json({ ok: true, email: !!env.RESEND_API_KEY });
   if (p === '/api/forgot' && m === 'POST') return forgotPassword(req, env, url);
   if (p === '/api/reset' && m === 'POST') return resetPassword(req, env);
   if (p === '/api/account' && m === 'DELETE') return deleteAccount(req, env);
