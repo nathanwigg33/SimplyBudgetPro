@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
 import { Card, confirmAction, SectionTitle, Tap } from '../../components/ui';
 import { copyBackup, parseBackup, pickBackupFile, readClipboard, saveBackupFile } from '../../lib/backup';
-import { APP_NAME } from '../../lib/brand';
+import { APP_NAME, LEGAL, openLink } from '../../lib/brand';
 import { money } from '../../lib/format';
 import { itemValue, retirementKinds } from '../../lib/networth';
 import { useStore } from '../../lib/store';
@@ -369,6 +369,34 @@ export default function Settings() {
             <Text style={[styles.rowTitle, { color: colors.bad }]}>Erase & start over</Text>
             <Text style={styles.rowSub}>Clears your budget everywhere and runs setup again</Text>
           </View>
+        </Tap>
+      </Card>
+
+      <SectionTitle>Legal</SectionTitle>
+      <Card style={{ paddingVertical: 4 }}>
+        <Tap style={[styles.row]} onPress={() => openLink(LEGAL.privacy)}>
+          <Text style={{ fontSize: 22, width: 34 }}>🔒</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Privacy Policy</Text>
+            <Text style={styles.rowSub}>{'What we collect and how we protect it'}</Text>
+          </View>
+          <Icon name="chevron" size={16} color={colors.faint} />
+        </Tap>
+        <Tap style={[styles.row, styles.divider]} onPress={() => openLink(LEGAL.terms)}>
+          <Text style={{ fontSize: 22, width: 34 }}>📄</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Terms of Service</Text>
+            <Text style={styles.rowSub}>{`The rules for using ${APP_NAME}`}</Text>
+          </View>
+          <Icon name="chevron" size={16} color={colors.faint} />
+        </Tap>
+        <Tap style={[styles.row, styles.divider]} onPress={() => openLink(LEGAL.refunds)}>
+          <Text style={{ fontSize: 22, width: 34 }}>💳</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Refund Policy</Text>
+            <Text style={styles.rowSub}>{'Canceling and refunds for app plans'}</Text>
+          </View>
+          <Icon name="chevron" size={16} color={colors.faint} />
         </Tap>
       </Card>
 

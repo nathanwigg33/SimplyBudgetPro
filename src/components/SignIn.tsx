@@ -2,7 +2,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import React, { useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { APP_NAME } from '../lib/brand';
+import { APP_NAME, LEGAL, openLink } from '../lib/brand';
 import { useStore } from '../lib/store';
 import { requestPasswordReset, resetPassword, signIn } from '../lib/sync';
 import { colors } from '../lib/theme';
@@ -190,6 +190,13 @@ export function SignIn({ resetToken, onResetDone }: { resetToken?: string; onRes
               </Tap>
             ) : null}
 
+            {signup ? (
+              <Text style={styles.legal}>
+                By creating an account you agree to the{' '}
+                <Text style={styles.legalLink} onPress={() => openLink(LEGAL.terms)}>Terms of Service</Text> and{' '}
+                <Text style={styles.legalLink} onPress={() => openLink(LEGAL.privacy)}>Privacy Policy</Text>.
+              </Text>
+            ) : null}
             {signup && hasLocal ? <Text style={styles.note}>💾 The budget already on this device will be moved into your new account.</Text> : null}
             {forgot || reset ? (
               <Tap onPress={() => (setMode('login'), setErr(''), setPw(''), setPw2(''), reset && onResetDone?.())} style={{ alignSelf: 'center', marginTop: 16 }}>
@@ -204,6 +211,8 @@ export function SignIn({ resetToken, onResetDone }: { resetToken?: string; onRes
 }
 
 const styles = StyleSheet.create({
+  legal: { color: colors.sub, fontSize: 12.5, lineHeight: 18, textAlign: 'center', marginTop: 12 },
+  legalLink: { color: colors.brand, fontWeight: '600' },
   wrap: { flexGrow: 1, paddingHorizontal: 22, justifyContent: 'center', overflow: 'hidden' },
   blobA: { position: 'absolute', width: 320, height: 320, borderRadius: 160, backgroundColor: 'rgba(255,255,255,0.08)', top: -100, right: -120 },
   logo: { width: 96, height: 96, borderRadius: 24, boxShadow: '0px 14px 34px rgba(20, 10, 80, 0.35)' } as any,
