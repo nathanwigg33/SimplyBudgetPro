@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "SimplyBudgetPro",
+    "name": "Dove Dollar",
     "slug": "simplybudgetpro",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -15,7 +15,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#D9A441",
+        "backgroundColor": "#000000",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -25,8 +25,8 @@
     "web": {
       "favicon": "./assets/favicon.png",
       "output": "single",
-      "name": "SimplyBudgetPro",
-      "themeColor": "#8DAF86"
+      "name": "Dove Dollar",
+      "themeColor": "#000000"
     },
     "plugins": [
       [
@@ -40,7 +40,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#EEF3EC"
+      "backgroundColor": "#000000"
     }
   }
 }

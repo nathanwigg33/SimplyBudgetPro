@@ -36,10 +36,10 @@ export function parseBackup(text: string) {
   try {
     d = JSON.parse(text.trim());
   } catch {
-    throw new Error('That doesn’t look like a SimplyBudget backup.');
+    throw new Error('That doesn’t look like a Dove Dollar backup.');
   }
   if (!d || d.app !== MARK || !Array.isArray(d.categories) || !Array.isArray(d.accounts) || !Array.isArray(d.txns)) {
-    throw new Error('That doesn’t look like a SimplyBudget backup.');
+    throw new Error('That doesn’t look like a Dove Dollar backup.');
   }
   return d as {
     name: string;
@@ -85,7 +85,7 @@ export async function saveBackupFile() {
   const nav = navigator as any;
   if (nav.canShare?.({ files: [file] })) {
     try {
-      await nav.share({ files: [file], title: 'SimplyBudgetPro backup' });
+      await nav.share({ files: [file], title: 'Dove Dollar backup' });
       return;
     } catch (e: any) {
       if (e?.name === 'AbortError') return;

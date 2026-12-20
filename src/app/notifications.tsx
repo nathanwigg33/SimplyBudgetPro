@@ -90,7 +90,7 @@ export default function Notifications() {
           </View>
           {st === 'needs-home-screen' ? (
             <Text style={[styles.body, { marginTop: 12 }]}>
-              On iPhone, notifications only work from the app on your Home Screen. In Safari tap the Share button → “Add to Home Screen”, open SimplyBudgetPro from that icon, then come back here.
+              On iPhone, notifications only work from the app on your Home Screen. In Safari tap the Share button → “Add to Home Screen”, open Dove Dollar from that icon, then come back here.
             </Text>
           ) : st === 'unsupported' ? (
             <Text style={[styles.body, { marginTop: 12 }]}>This browser can’t show notifications. Alerts still show under 🔔 on Home.</Text>

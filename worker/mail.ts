@@ -9,7 +9,7 @@ export interface MailEnv {
 }
 
 export async function sendMail(env: MailEnv, msg: { to: string; subject: string; html: string; text: string }) {
-  const from = env.MAIL_FROM || 'SimplyBudgetPro <no-reply@dovedollar.com>';
+  const from = env.MAIL_FROM || 'Dove Dollar <no-reply@dovedollar.com>';
   if (!env.RESEND_API_KEY) {
     console.log(`[email not sent: no RESEND_API_KEY] to=${msg.to} subject=${msg.subject}\n${msg.text}`);
     return false;

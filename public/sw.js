@@ -1,4 +1,4 @@
-/* SimplyBudgetPro service worker: shows reminders and alerts sent by the server, and opens the
+/* Dove Dollar service worker: shows reminders and alerts sent by the server, and opens the
    right screen when one is tapped. (iPhone: works once the app is added to the Home Screen.) */
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
@@ -9,9 +9,9 @@ self.addEventListener('push', (e) => {
     d = e.data ? e.data.json() : {};
     if (typeof d === 'string') d = JSON.parse(d);
   } catch {
-    d = { title: 'SimplyBudgetPro', body: e.data ? e.data.text() : '' };
+    d = { title: 'Dove Dollar', body: e.data ? e.data.text() : '' };
   }
-  const title = d.title || 'SimplyBudgetPro';
+  const title = d.title || 'Dove Dollar';
   e.waitUntil(
     self.registration.showNotification(title, {
       body: d.body || '',

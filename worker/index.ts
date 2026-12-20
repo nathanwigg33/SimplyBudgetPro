@@ -1,5 +1,5 @@
 /**
- * SimplyBudgetPro server: email + password accounts and one synced budget per account, plus
+ * Dove Dollar server: email + password accounts and one synced budget per account, plus
  * reminders and push notifications (an hourly job works out each account's alerts).
  * Everything under /api/* lands here; every other path is the app itself (static files).
  */
@@ -9,7 +9,7 @@ import { pushToUser, runAlertsFor, saveSubscription, vapidKeys } from './push';
 interface AppEnv extends MailEnv {
   DB: D1Database;
   ASSETS: Fetcher;
-  /** The app's name in emails (default "SimplyBudgetPro"). */
+  /** The app's name in emails (default "Dove Dollar"). */
   APP_NAME?: string;
 }
 
@@ -167,7 +167,7 @@ async function forgotPassword(req: Request, env: AppEnv, url: URL) {
         .run();
       // The link opens the app on the same site the request came from.
       const link = `${url.origin}/reset?token=${encodeURIComponent(token)}`;
-      const mail = resetEmail(link, env.APP_NAME || 'SimplyBudgetPro');
+      const mail = resetEmail(link, env.APP_NAME || 'Dove Dollar');
       await sendMail(env, { to: e, ...mail });
     }
     // Old links are no use to anyone.
@@ -240,7 +240,7 @@ async function pushUnsubscribe(req: Request, env: AppEnv) {
 
 async function pushTest(req: Request, env: AppEnv) {
   const u = await auth(req, env);
-  const r = await pushToUser(env, u.id, { title: 'Notifications are on 🎉', body: 'You’ll get reminders and alerts from SimplyBudgetPro here.', url: '/', tag: 'test' });
+  const r = await pushToUser(env, u.id, { title: 'Notifications are on 🎉', body: 'You’ll get reminders and alerts from Dove Dollar here.', url: '/', tag: 'test' });
   return json(r);
 }
 

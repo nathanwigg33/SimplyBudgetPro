@@ -1,5 +1,5 @@
 /**
- * Talks to the SimplyBudgetPro server. On the website the server is the same address the app
+ * Talks to the Dove Dollar server. On the website the server is the same address the app
  * is served from; the App Store build will set EXPO_PUBLIC_API_URL to the full address.
  */
 const BASE = (process.env.EXPO_PUBLIC_API_URL ?? '').replace(/\/$/, '');

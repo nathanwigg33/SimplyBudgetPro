@@ -18,7 +18,7 @@ export async function vapidKeys(env: PushEnv, origin?: string): Promise<VapidKey
   const cfg = Object.fromEntries(rows.results.map((r) => [r.k, r.v]));
   if (cfg.vapid_public && cfg.vapid_private) {
     if (!cfg.vapid_subject && origin) await env.DB.prepare("INSERT OR IGNORE INTO push_config (k, v) VALUES ('vapid_subject', ?)").bind(origin).run();
-    return { subject: cfg.vapid_subject ?? origin ?? 'mailto:support@simplybudgetpro.app', publicKey: cfg.vapid_public, privateKey: cfg.vapid_private };
+    return { subject: cfg.vapid_subject ?? origin ?? 'mailto:support@dovedollar.com', publicKey: cfg.vapid_public, privateKey: cfg.vapid_private };
   }
   const pair = (await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify'])) as CryptoKeyPair;
   const jwk = (await crypto.subtle.exportKey('jwk', pair.privateKey)) as JsonWebKey;
@@ -28,7 +28,7 @@ export async function vapidKeys(env: PushEnv, origin?: string): Promise<VapidKey
   await env.DB.batch([
     env.DB.prepare("INSERT OR IGNORE INTO push_config (k, v) VALUES ('vapid_public', ?)").bind(publicKey),
     env.DB.prepare("INSERT OR IGNORE INTO push_config (k, v) VALUES ('vapid_private', ?)").bind(jwk.d!),
-    env.DB.prepare("INSERT OR IGNORE INTO push_config (k, v) VALUES ('vapid_subject', ?)").bind(origin ?? 'mailto:support@simplybudgetpro.app'),
+    env.DB.prepare("INSERT OR IGNORE INTO push_config (k, v) VALUES ('vapid_subject', ?)").bind(origin ?? 'mailto:support@dovedollar.com'),
   ]);
   return vapidKeys(env, origin);
 }
