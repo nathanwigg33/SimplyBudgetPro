@@ -1,3 +1,4 @@
+import { listenForInstall } from '../lib/install';
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
@@ -17,7 +18,7 @@ import { colors, isDark, isNight, schemePref } from '../lib/theme';
 const TAB_PATHS = new Set(DESTINATIONS.map((d) => d.path));
 
 /** Screens that slide up on a phone and open as a centered window on a computer. */
-const MODALS = new Set(['add', 'category', 'account', 'asset', 'security', 'transfer', 'recurring', 'recurring-edit', 'recurring-confirm', 'debt-edit', 'debt-detail', 'debt-plan', 'debt-autopay', 'contrib', 'more', 'goal', 'goal-edit', 'goal-move', 'notifications', 'alerts', 'plans']);
+const MODALS = new Set(['add', 'category', 'account', 'asset', 'security', 'transfer', 'recurring', 'recurring-edit', 'recurring-confirm', 'debt-edit', 'debt-detail', 'debt-plan', 'debt-autopay', 'contrib', 'more', 'goal', 'goal-edit', 'goal-move', 'notifications', 'alerts', 'plans', 'install']);
 
 /** Computer: a pop-up screen as a window over the dimmed page (click outside to close). */
 function CenteredWindow({ children }: { children: React.ReactNode }) {
@@ -31,6 +32,7 @@ function CenteredWindow({ children }: { children: React.ReactNode }) {
 
 // View only (trial over, no plan): changes are blocked and open the plans screen instead.
 installReadOnlyGuard();
+listenForInstall();
 let lastBlocked = 0;
 setReadOnlyHandler(() => {
   if (Date.now() - lastBlocked < 1500) return;
@@ -157,6 +159,7 @@ export default function RootLayout() {
           <Stack.Screen name="notifications" options={modal} />
           <Stack.Screen name="alerts" options={modal} />
           <Stack.Screen name="plans" options={modal} />
+          <Stack.Screen name="install" options={modal} />
         </Stack>
       )}
     </SafeAreaProvider>

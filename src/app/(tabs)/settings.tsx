@@ -2,12 +2,13 @@ import { ProTag } from '../../components/ProLock';
 import { trialDaysLeft, useEffectivePlan, usePlan } from '../../lib/plan';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
 import { Card, confirmAction, SectionTitle, Tap } from '../../components/ui';
 import { copyBackup, parseBackup, pickBackupFile, readClipboard, saveBackupFile } from '../../lib/backup';
 import { APP_NAME, LEGAL, openLink } from '../../lib/brand';
+import { isInstalled } from '../../lib/install';
 import { money } from '../../lib/format';
 import { itemValue, retirementKinds } from '../../lib/networth';
 import { useStore } from '../../lib/store';
@@ -322,6 +323,16 @@ export default function Settings() {
           </View>
           <Icon name="chevron" size={16} color={colors.faint} />
         </Tap>
+        {Platform.OS === 'web' && !isInstalled() ? (
+          <Tap style={[styles.row, styles.divider]} onPress={() => router.push('/install')}>
+            <Text style={{ fontSize: 22, width: 34 }}>📲</Text>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowTitle}>Add to Home Screen</Text>
+              <Text style={styles.rowSub}>Open {APP_NAME} like a regular app on your phone</Text>
+            </View>
+            <Icon name="chevron" size={16} color={colors.faint} />
+          </Tap>
+        ) : null}
         <Tap style={[styles.row, styles.divider]} onPress={() => router.push('/security')}>
           <Text style={{ fontSize: 22, width: 34 }}>🔐</Text>
           <View style={{ flex: 1 }}>
