@@ -11,6 +11,7 @@ import { balanceAccounts, buildMonth, CalDay, CalEvent, CalFilter, dayView, noSp
 import { fromISO, money, monthKey, shiftMonth, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
 import { colors, tc } from '../../lib/theme';
+import { withPro } from '../../components/ProLock';
 
 /** Sideways swipes belong to the calendar (not the browser's back gesture); up/down still scrolls. */
 const SWIPE = Platform.OS === 'web' ? ({ touchAction: 'pan-y', overscrollBehaviorX: 'none' } as any) : null;
@@ -57,7 +58,7 @@ function act(e: CalEvent) {
   if (e.recurringId) return router.push({ pathname: '/recurring-edit', params: { id: e.recurringId } });
 }
 
-export default function CalendarTab() {
+function CalendarTab() {
   const insets = useSafeAreaInsets();
   const s = useStore();
   const month = s.month;
@@ -512,3 +513,5 @@ const styles = StyleSheet.create({
   sheetXText: { fontSize: 14, fontWeight: '800', color: colors.sub },
   more: { fontSize: 13, fontWeight: '700', color: colors.brand, paddingTop: 6, paddingLeft: 4 },
 });
+
+export default withPro(CalendarTab, 'calendar');

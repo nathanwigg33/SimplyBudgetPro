@@ -9,9 +9,10 @@ import { splitAmount, splitProblem } from '../lib/recurring';
 import { autopayAmount, useStore } from '../lib/store';
 import { colors } from '../lib/theme';
 import { refName } from '../lib/transfers';
+import { withPro } from '../components/ProLock';
 
 /** Confirm (or adjust) the amount for one date of a recurring item. */
-export default function RecurringConfirm() {
+function RecurringConfirm() {
   const { id, date } = useLocalSearchParams<{ id: string; date: string }>();
   const r = useStore((s) => s.recurring.find((x) => x.id === id));
   const accounts = useStore((s) => s.accounts);
@@ -93,3 +94,5 @@ const styles = StyleSheet.create({
   lineAmt: { fontSize: 15, fontWeight: '800', color: colors.ink },
   err: { fontSize: 13, color: colors.bad, fontWeight: '600', textAlign: 'center', marginTop: 10 },
 });
+
+export default withPro(RecurringConfirm, 'recurring', { modal: true });

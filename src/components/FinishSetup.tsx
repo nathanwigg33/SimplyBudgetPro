@@ -3,12 +3,16 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { confirmAction, Tap } from './ui';
 import { STEP_INFO } from '../lib/setupSteps';
+import { useIsPro } from '../lib/plan';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
 
 /** Home card listing the setup steps that were skipped, until they're done (or hidden). */
 export function FinishSetup() {
-  const todo = useStore((s) => s.setupTodo);
+  const all = useStore((s) => s.setupTodo);
+  const pro = useIsPro();
+  // Bills, cards & loans, and savings are Pro steps.
+  const todo = pro ? all : all.filter((st) => st === 'accounts' || st === 'amounts');
   const setTodo = useStore((s) => s.setSetupTodo);
   if (!todo?.length) return null;
   return (
@@ -29,7 +33,7 @@ export function FinishSetup() {
         </Tap>
       ))}
       <Tap
-        onPress={() => confirmAction('Hide this list?', 'You can always run setup again from Settings.', 'Hide', () => setTodo([]))}
+        onPress={() => confirmAction('Hide this list?', 'You can always run setup again from Settings.', 'Hide', () => setTodo(all.filter((st) => !todo.includes(st))))}
         style={{ alignSelf: 'center', paddingTop: 10 }}
       >
         <Text style={styles.hide}>Hide this</Text>

@@ -7,6 +7,7 @@ import { estimateMin, getDebts } from '../lib/debt';
 import { money } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
+import { withPro } from '../components/ProLock';
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 
@@ -16,7 +17,7 @@ function num(s: string) {
 }
 
 /** APR, minimum payment and due date for one debt. */
-export default function DebtEdit() {
+function DebtEdit() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const accounts = useStore((s) => s.accounts);
   const items = useStore((s) => s.worthItems);
@@ -161,3 +162,5 @@ const styles = StyleSheet.create({
   input: { backgroundColor: colors.card, borderRadius: 16, height: 54, paddingHorizontal: 16, fontSize: 18, fontWeight: '700', color: colors.ink, outlineStyle: 'none' } as any,
   help: { fontSize: 13, color: colors.sub, marginTop: 6, marginHorizontal: 4, lineHeight: 18 },
 });
+
+export default withPro(DebtEdit, 'debt', { modal: true });

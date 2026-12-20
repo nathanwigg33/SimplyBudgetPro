@@ -11,6 +11,7 @@ import { money, uid } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors, tc } from '../lib/theme';
 import { RetirementKind, WorthGroup } from '../lib/types';
+import { withPro } from '../components/ProLock';
 
 const NAME_HINTS: Partial<Record<WorthGroup, string>> = {
   cash: 'e.g. Ally high-yield savings',
@@ -34,7 +35,7 @@ function num(s: string) {
   return isNaN(n) ? undefined : n;
 }
 
-export default function AssetEditor() {
+function AssetEditor() {
   const params = useLocalSearchParams<{ id?: string; group?: WorthGroup; debt?: string }>();
   const items = useStore((s) => s.worthItems);
   const save = useStore((s) => s.saveWorthItem);
@@ -353,3 +354,5 @@ const styles = StyleSheet.create({
   help: { fontSize: 13, color: colors.sub, marginTop: 4, marginHorizontal: 4, lineHeight: 18 },
   input: { backgroundColor: colors.card, borderRadius: 16, height: 52, paddingHorizontal: 16, fontSize: 17, color: colors.ink, outlineStyle: 'none' } as any,
 });
+
+export default withPro(AssetEditor, 'assets', { modal: true });

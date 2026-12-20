@@ -4,6 +4,8 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { Tap, tap } from '../components/ui';
 import { DEFAULT_FAVORITES, DESTINATIONS, MAX_FAVORITES, moveTab, splitBar } from '../lib/nav';
+import { ProTag } from '../components/ProLock';
+import { useIsPro } from '../lib/plan';
 import { useStore } from '../lib/store';
 import { colors, tc, textOn } from '../lib/theme';
 
@@ -15,6 +17,7 @@ export default function More() {
   const [editing, setEditing] = useState(edit === '1');
   const [note, setNote] = useState('');
   const [picked, setPicked] = useState<string | null>(null);
+  const pro = useIsPro();
   const favs = favorites.filter((k) => DESTINATIONS.some((d) => d.key === k && d.tab));
   const pickedIdx = picked ? favs.indexOf(picked) : -1;
 
@@ -116,7 +119,10 @@ export default function More() {
               <Tap key={d.key} onPress={() => (editing && d.tab ? toggle(d.key) : go(d.path))} style={[styles.row, i > 0 && styles.divider]}>
                 <Text style={{ fontSize: 22, width: 36 }}>{d.emoji}</Text>
                 <View style={{ flex: 1 }}>
-                  <Text style={styles.name}>{d.title ?? d.label}</Text>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={styles.name}>{d.title ?? d.label}</Text>
+                    {d.pro && !pro ? <ProTag /> : null}
+                  </View>
                   <Text style={styles.blurb}>{d.blurb}</Text>
                 </View>
                 {d.tab ? (

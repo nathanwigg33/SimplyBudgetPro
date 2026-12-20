@@ -8,9 +8,10 @@ import { durationLabel, getDebts, monthLabel, simulate, timeline } from '../lib/
 import { money } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
+import { withPro } from '../components/ProLock';
 
 /** Choose Snowball or Avalanche and see what paying a bit extra does. */
-export default function DebtPlanScreen() {
+function DebtPlanScreen() {
   const accounts = useStore((s) => s.accounts);
   const items = useStore((s) => s.worthItems);
   const txns = useStore((s) => s.txns);
@@ -155,3 +156,5 @@ const styles = StyleSheet.create({
   countWhen: { fontSize: 15, fontWeight: '800', color: colors.ink },
   foot: { fontSize: 12, color: colors.faint, textAlign: 'center', marginTop: 18 },
 });
+
+export default withPro(DebtPlanScreen, 'debt', { modal: true });

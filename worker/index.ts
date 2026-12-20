@@ -4,6 +4,7 @@
  * Everything under /api/* lands here; every other path is the app itself (static files).
  */
 import { MailEnv, resetEmail, sendMail } from './mail';
+import { entitlement, plansLive } from './plans';
 import { pushToUser, runAlertsFor, saveSubscription, vapidKeys } from './push';
 
 interface AppEnv extends MailEnv {
@@ -11,6 +12,8 @@ interface AppEnv extends MailEnv {
   ASSETS: Fetcher;
   /** The app's name in emails (default "Dove Dollar"). */
   APP_NAME?: string;
+  /** Comma-separated emails that always have Pro and can preview the other plans. */
+  OWNER_EMAILS?: string;
 }
 
 const SESSION_DAYS = 365;
@@ -43,9 +46,12 @@ export default {
 
 async function runAllAlerts(env: AppEnv, now = new Date()) {
   const rows = await env.DB.prepare('SELECT user_id, data FROM user_data ORDER BY updated_at DESC LIMIT 1000').all<{ user_id: string; data: ArrayBuffer | number[] }>();
+  const live = await plansLive(env);
   let made = 0;
   for (const r of rows.results) {
     try {
+      // Reminders and push alerts are a Pro feature.
+      if ((await entitlement(env, r.user_id, now.getTime(), live)).level !== 'pro') continue;
       const doc = JSON.parse(await gunzip(r.data));
       made += (await runAlertsFor(env, r.user_id, doc, now)).length;
     } catch (e) {
@@ -131,7 +137,7 @@ async function logout(req: Request, env: AppEnv) {
 
 async function me(req: Request, env: AppEnv) {
   const u = await auth(req, env);
-  return json({ email: u.email });
+  return json({ email: u.email, plan: await entitlement(env, u.id) });
 }
 
 async function changePassword(req: Request, env: AppEnv) {
@@ -289,6 +295,8 @@ async function getData(req: Request, env: AppEnv, url: URL) {
 
 async function putData(req: Request, env: AppEnv) {
   const u = await auth(req, env);
+  // After a trial ends without a plan, the budget is view only.
+  if ((await entitlement(env, u.id)).level === 'none') throw new HttpError(402, 'Your free trial has ended. Choose a plan to keep making changes.');
   const { data, baseRev } = await body<{ data: unknown; baseRev: number }>(req);
   if (!data || typeof data !== 'object') throw new HttpError(400, 'Missing data.');
   const blob = await gzip(JSON.stringify(data));

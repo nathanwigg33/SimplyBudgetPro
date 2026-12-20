@@ -10,11 +10,12 @@ import { itemValue, projectRetirement, retirementKinds } from '../../lib/networt
 import { matchThisYear, useStore } from '../../lib/store';
 import { colors, tc } from '../../lib/theme';
 import { Freq } from '../../lib/types';
+import { withPro } from '../../components/ProLock';
 
 const PER_MONTH: Record<Freq, number> = { monthly: 1, twiceMonthly: 2, biweekly: 26 / 12, weekly: 52 / 12, yearly: 1 / 12 };
 
 /** Everything retirement: total, estimate, this year's contributions, IRS limits, and each account. */
-export default function RetirementTab() {
+function RetirementTab() {
   const insets = useSafeAreaInsets();
   const items = useStore((s) => s.worthItems);
   const txns = useStore((s) => s.txns);
@@ -256,3 +257,5 @@ const styles = StyleSheet.create({
   contribText: { fontSize: 13, fontWeight: '700', color: colors.ink, flex: 1 },
   foot: { fontSize: 12, color: colors.faint, textAlign: 'center', marginTop: 8, lineHeight: 17 },
 });
+
+export default withPro(RetirementTab, 'retirement');

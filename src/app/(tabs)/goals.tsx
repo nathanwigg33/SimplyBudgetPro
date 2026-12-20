@@ -9,9 +9,10 @@ import { money } from '../../lib/format';
 import { goalSaved } from '../../lib/goals';
 import { useStore } from '../../lib/store';
 import { colors, tc } from '../../lib/theme';
+import { withPro } from '../../components/ProLock';
 
 /** Savings goals: a header with the total, then a grid of goal rings. */
-export default function GoalsTab() {
+function GoalsTab() {
   const insets = useSafeAreaInsets();
   const s = useStore();
   const goals = s.goals.filter((g) => !g.archived);
@@ -147,3 +148,5 @@ const styles = StyleSheet.create({
   doneName: { fontSize: 14, fontWeight: '700', color: colors.ink, flexShrink: 1 },
   doneAmt: { fontSize: 13, fontWeight: '800', color: colors.good },
 });
+
+export default withPro(GoalsTab, 'goals');

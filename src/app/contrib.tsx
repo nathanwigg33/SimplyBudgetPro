@@ -9,6 +9,7 @@ import { freqLabels, occurrences } from '../lib/recurring';
 import { matchThisYear, useStore } from '../lib/store';
 import { colors, tc } from '../lib/theme';
 import { Freq } from '../lib/types';
+import { withPro } from '../components/ProLock';
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const PER_MONTH: Record<Freq, number> = { monthly: 1, twiceMonthly: 2, biweekly: 26 / 12, weekly: 52 / 12, yearly: 1 / 12 };
@@ -25,7 +26,7 @@ const num = (s: string) => {
 };
 
 /** Automatic contributions into a 401(k)/IRA, straight from your paycheck, plus any employer match. */
-export default function Contributions() {
+function Contributions() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const s = useStore();
   const itemId = key?.replace(/^item:/, '');
@@ -288,3 +289,5 @@ const styles = StyleSheet.create({
   sumNote: { fontSize: 12, color: colors.sub, marginTop: 8, lineHeight: 17 },
   foot: { fontSize: 12, color: colors.faint, textAlign: 'center', marginTop: 18, lineHeight: 17 },
 });
+
+export default withPro(Contributions, 'retirement', { modal: true });

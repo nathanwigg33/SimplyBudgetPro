@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
 import { Tap } from '../../components/ui';
 import { DESTINATIONS, MAX_FAVORITES, splitBar } from '../../lib/nav';
+import { useIsPro, useReadOnly } from '../../lib/plan';
 import { useStore } from '../../lib/store';
 import { colors, scheme } from '../../lib/theme';
 
@@ -17,7 +18,10 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const favorites = useStore((s) => s.navFavorites);
   const routes = state.routes as { key: string; name: string }[];
   const current = routes[state.index]?.name;
-  const favs = favorites.filter((k) => DESTINATIONS.some((d) => d.key === k && d.tab)).slice(0, MAX_FAVORITES);
+  const pro = useIsPro();
+  const readOnly = useReadOnly();
+  // Pro tabs stay off the bar for Basic (they're in All tabs with a PRO tag).
+  const favs = favorites.filter((k) => DESTINATIONS.some((d) => d.key === k && d.tab && (pro || !d.pro))).slice(0, MAX_FAVORITES);
   const item = (k: string) => {
     const d = DESTINATIONS.find((x) => x.key === k)!;
     const r = routes.find((x) => x.name === k);
@@ -37,7 +41,7 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
       {left.map(item)}
-      <Tap onPress={() => router.push('/add')} style={styles.plusWrap} accessibilityLabel="Add transaction">
+      <Tap onPress={() => router.push(readOnly ? '/plans' : '/add')} style={styles.plusWrap} accessibilityLabel="Add transaction">
         <LinearGradient colors={[colors.heroA, colors.heroC]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.plus}>
           <Text style={styles.plusText}>+</Text>
         </LinearGradient>

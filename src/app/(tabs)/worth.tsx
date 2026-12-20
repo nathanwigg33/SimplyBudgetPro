@@ -21,12 +21,13 @@ import {
 } from '../../lib/networth';
 import { useStore } from '../../lib/store';
 import { accountKinds, colors, tc } from '../../lib/theme';
+import { withPro } from '../../components/ProLock';
 
 function tint(hex: string) {
   return `${hex}1F`;
 }
 
-export default function Worth() {
+function Worth() {
   const insets = useSafeAreaInsets();
   const accounts = useStore((s) => s.accounts);
   const items = useStore((s) => s.worthItems);
@@ -358,3 +359,5 @@ const styles = StyleSheet.create({
   projBig: { fontSize: 30, fontWeight: '800', color: colors.ink, letterSpacing: -0.8, marginTop: 2 },
   projSub: { fontSize: 12, color: colors.sub, marginTop: 4, lineHeight: 17 },
 });
+
+export default withPro(Worth, 'worth');

@@ -9,9 +9,10 @@ import { dayLabel, fromISO, money, uid } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors, tc } from '../lib/theme';
 import { refKey } from '../lib/transfers';
+import { withPro } from '../components/ProLock';
 
 /** One debt: its numbers, the budget category that pays it, and recent payments. */
-export default function DebtDetail() {
+function DebtDetail() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const accounts = useStore((s) => s.accounts);
   const items = useStore((s) => s.worthItems);
@@ -260,3 +261,5 @@ const styles = StyleSheet.create({
   payTitle: { fontSize: 15, fontWeight: '600', color: colors.ink },
   payAmt: { fontSize: 15, fontWeight: '700', color: colors.ink, marginLeft: 10 },
 });
+
+export default withPro(DebtDetail, 'debt', { modal: true });

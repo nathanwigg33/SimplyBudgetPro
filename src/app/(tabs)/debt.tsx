@@ -8,9 +8,10 @@ import { durationLabel, getDebts, monthLabel, simulate, startAmount, timeline, y
 import { fromISO, money, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
 import { colors, tc } from '../../lib/theme';
+import { withPro } from '../../components/ProLock';
 
 /** Simple and clean: what you owe, when you'll be free, and each debt with its own progress bar. */
-export default function DebtTab() {
+function DebtTab() {
   const insets = useSafeAreaInsets();
   const accounts = useStore((s) => s.accounts);
   const items = useStore((s) => s.worthItems);
@@ -223,3 +224,5 @@ const styles = StyleSheet.create({
   nudgeText: { flex: 1, fontSize: 14, color: colors.ink, lineHeight: 19 },
   paidRow: { paddingVertical: 12 },
 });
+
+export default withPro(DebtTab, 'debt');

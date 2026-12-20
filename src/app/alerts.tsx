@@ -6,6 +6,7 @@ import { Card, Tap } from '../components/ui';
 import { AlertRow, clearAlerts, fetchAlerts, markAlertsRead } from '../lib/push';
 import { useBell } from '../lib/bell';
 import { colors } from '../lib/theme';
+import { withPro } from '../components/ProLock';
 
 const EMOJI = { bills: '📅', budget: '⚠️', logs: '💼', goals: '🎯' } as const;
 
@@ -19,7 +20,7 @@ function when(ms: number) {
   return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
-export default function Alerts() {
+function Alerts() {
   const [rows, setRows] = useState<AlertRow[] | null>(null);
   const [err, setErr] = useState('');
 
@@ -129,3 +130,5 @@ const styles = StyleSheet.create({
   note: { fontSize: 12, color: colors.faint, textAlign: 'center', marginTop: 12 },
   link: { fontSize: 15, fontWeight: '600', color: colors.brand, textAlign: 'center', marginTop: 20 },
 });
+
+export default withPro(Alerts, 'notifications', { modal: true });

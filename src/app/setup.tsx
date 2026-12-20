@@ -1,3 +1,5 @@
+import { useIsPro } from '../lib/plan';
+import { ProLock } from '../components/ProLock';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -51,7 +53,9 @@ export default function Setup() {
   const insets = useSafeAreaInsets();
   const todo = useStore((s) => s.setupTodo);
   const setTodo = useStore((s) => s.setSetupTodo);
-  const steps: SetupStep[] = mode === 'one' && params.step && SETUP_STEPS.includes(params.step) ? [params.step] : [...SETUP_STEPS];
+  const pro = useIsPro();
+  // Basic: just accounts and budget amounts (bills, cards & loans, and savings are Pro).
+  const steps: SetupStep[] = (mode === 'one' && params.step && SETUP_STEPS.includes(params.step) ? [params.step] : [...SETUP_STEPS]).filter((st) => pro || st === 'accounts' || st === 'amounts');
   const startAt = mode === 'first' && params.step ? Math.max(0, steps.indexOf(params.step)) : 0;
   const [i, setI] = useState(startAt);
   const [results, setResults] = useState<Partial<Record<SetupStep, 'done' | 'skipped'>>>({});
@@ -73,6 +77,8 @@ export default function Setup() {
     if (i + 1 < steps.length) setI(i + 1);
     else setDone(true);
   }
+
+  if (!step) return <ProLock feature="recurring" modal />;
 
   if (done) {
     return (

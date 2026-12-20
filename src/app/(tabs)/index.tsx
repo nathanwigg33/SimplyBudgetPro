@@ -7,6 +7,8 @@ import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { TxnRow } from '../../components/TxnRow';
 import { DebtDueList } from '../../components/DebtDue';
 import { FinishSetup } from '../../components/FinishSetup';
+import { PlanBanner } from '../../components/PlanBanner';
+import { useIsPro } from '../../lib/plan';
 import { GoalCard } from '../../components/GoalCard';
 import { Icon } from '../../components/Icon';
 import { DueList, RecurringRow } from '../../components/RecurringBits';
@@ -24,6 +26,7 @@ const OVER_RED = '#FF6B6B';
 export default function Home() {
   const insets = useSafeAreaInsets();
   const unread = useBell((b) => b.unread);
+  const pro = useIsPro();
   useEffect(() => {
     void refreshBell();
   }, []);
@@ -83,14 +86,16 @@ export default function Home() {
             {greeting()}{name ? `, ${name}` : ''} 👋
           </Text>
           <View style={{ flexDirection: 'row', gap: 8 }}>
-            <Tap onPress={() => router.push('/alerts')} style={styles.gear} accessibilityLabel={unread ? `Alerts, ${unread} new` : 'Alerts'}>
-              <Text style={{ fontSize: 19 }}>🔔</Text>
-              {unread > 0 ? (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text>
-                </View>
-              ) : null}
-            </Tap>
+            {pro ? (
+              <Tap onPress={() => router.push('/alerts')} style={styles.gear} accessibilityLabel={unread ? `Alerts, ${unread} new` : 'Alerts'}>
+                <Text style={{ fontSize: 19 }}>🔔</Text>
+                {unread > 0 ? (
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>{unread > 9 ? '9+' : unread}</Text>
+                  </View>
+                ) : null}
+              </Tap>
+            ) : null}
             <Tap onPress={() => router.navigate('/settings')} style={styles.gear} accessibilityLabel="Settings">
               <Icon name="gear" size={22} color="#fff" />
             </Tap>
@@ -170,12 +175,13 @@ export default function Home() {
           {s.daysSoFar > 0 && <Text style={styles.avg}>  Avg {money(s.avgPerDay)}/day so far</Text>}
         </View>
 
+        <PlanBanner />
         <FinishSetup />
 
-        {/* Recurring: anything waiting for an OK, then what's coming in the next week */}
-        <DueList heading />
-        <DebtDueList />
-        {upcoming.length > 0 && (
+        {/* Recurring: anything waiting for an OK, then what's coming in the next week (Pro) */}
+        {pro ? <DueList heading /> : null}
+        {pro ? <DebtDueList /> : null}
+        {pro && upcoming.length > 0 && (
           <>
             <SectionTitle
               right={
@@ -277,7 +283,7 @@ export default function Home() {
         )}
 
         {/* Savings goals */}
-        {homeGoals.length > 0 && (
+        {pro && homeGoals.length > 0 && (
           <>
             <SectionTitle
               right={

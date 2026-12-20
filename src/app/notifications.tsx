@@ -6,6 +6,7 @@ import { Button, Card, Chip, Tap } from '../components/ui';
 import { disablePush, enablePush, pushState, PushState, testPush } from '../lib/push';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
+import { withPro } from '../components/ProLock';
 
 const HOURS = [6, 7, 8, 9, 12, 17, 18, 20];
 const hourLabel = (h: number) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
@@ -17,7 +18,7 @@ const KINDS = [
   { key: 'goals', emoji: '🎯', title: 'Goals & weekly recap', sub: 'Goal milestones (25%, 50%, 75%, done) and a Sunday recap' },
 ] as const;
 
-export default function Notifications() {
+function Notifications() {
   const notify = useStore((s) => s.notify);
   const setNotify = useStore((s) => s.setNotify);
   const [st, setSt] = useState<PushState | 'loading'>('loading');
@@ -160,3 +161,5 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   foot: { fontSize: 12, color: colors.faint, marginTop: 14, marginHorizontal: 4, lineHeight: 17 },
 });
+
+export default withPro(Notifications, 'notifications', { modal: true });

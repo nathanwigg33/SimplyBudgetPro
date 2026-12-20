@@ -1,3 +1,4 @@
+import { canEdit, isPro, refreshPlan } from './plan';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppState } from 'react-native';
 import { create } from 'zustand';
@@ -119,6 +120,7 @@ async function push() {
     pushAgain = true;
     return;
   }
+  if (!canEdit()) return; // view only: nothing to save
   const doc = docOf();
   if (meta.base ? docsEqual(doc, meta.base) : !doc.onboarded) return; // nothing new to save
   pushing = true;
@@ -136,6 +138,10 @@ async function push() {
       meta = { ...meta, rev: e.body.rev, base: remote };
       await saveMeta();
       pushAgain = true;
+    } else if (e instanceof ApiError && e.status === 402) {
+      // Trial over: the server keeps the last saved copy; the app switches to view only.
+      void refreshPlan(true);
+      useSync.setState({ status: 'idle', error: undefined });
     } else fail(e);
   } finally {
     pushing = false;
@@ -177,7 +183,9 @@ export async function pull() {
   }
   // Log recurring items whose day has come: after downloading, so a payday another device
   // already logged isn't logged twice (ids are also fixed per date, as a backstop).
-  if (running) useStore.getState().runRecurring(toISO(new Date()));
+  // (Bills and paychecks are a Pro feature, so Basic doesn't log them.)
+  void refreshPlan();
+  if (running && isPro()) useStore.getState().runRecurring(toISO(new Date()));
   schedulePush(300); // send anything changed here (including edits made while offline)
 }
 

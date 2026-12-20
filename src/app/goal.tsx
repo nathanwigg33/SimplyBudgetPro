@@ -10,9 +10,10 @@ import { fromISO, money } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors, tc, textOn } from '../lib/theme';
 import { Goal } from '../lib/types';
+import { withPro } from '../components/ProLock';
 
 /** One goal: progress, what it needs, add or take out money, and its history. */
-export default function GoalScreen() {
+function GoalScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const g = useStore((s) => s.goals.find((x) => x.id === id));
   if (!g) return null;
@@ -178,3 +179,5 @@ const styles = StyleSheet.create({
   setupText: { fontSize: 15, fontWeight: '700', color: colors.brand },
   empty: { fontSize: 14, color: colors.sub, lineHeight: 20 },
 });
+
+export default withPro(GoalScreen, 'goals', { modal: true });

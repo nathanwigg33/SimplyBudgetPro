@@ -11,6 +11,7 @@ import { useStore } from '../lib/store';
 import { accountKinds, colors, tc, textOn } from '../lib/theme';
 import { refKey } from '../lib/transfers';
 import { Freq, MoneyRef } from '../lib/types';
+import { withPro } from '../components/ProLock';
 
 const NEW = 'new';
 const num = (s: string) => {
@@ -21,7 +22,7 @@ const ordinal = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 =
 const monthText = (iso: string) => fromISO(iso).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 
 /** Add or edit a savings goal: what it's for, where its money is, and how it grows. */
-export default function GoalEdit() {
+function GoalEdit() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const s = useStore();
   const existing = id ? s.goals.find((g) => g.id === id) : undefined;
@@ -362,3 +363,5 @@ const styles = StyleSheet.create({
   summaryText: { fontSize: 15, fontWeight: '800', color: colors.ink },
   summaryNote: { fontSize: 13, color: colors.sub, marginTop: 6, lineHeight: 18 },
 });
+
+export default withPro(GoalEdit, 'goals', { modal: true });

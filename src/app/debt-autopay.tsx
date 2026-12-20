@@ -11,11 +11,12 @@ import { useStore } from '../lib/store';
 import { accountKinds, colors, tc } from '../lib/theme';
 import { refKey } from '../lib/transfers';
 import { MoneyRef } from '../lib/types';
+import { withPro } from '../components/ProLock';
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 
 /** Set up (or change) an automatic monthly payment for one debt. */
-export default function DebtAutopay() {
+function DebtAutopay() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const s = useStore();
   const debt = useMemo(() => getDebts(s.accounts, s.worthItems, s.txns, s.transfers).find((d) => d.key === key), [s.accounts, s.worthItems, s.txns, s.transfers, key]);
@@ -231,3 +232,5 @@ const styles = StyleSheet.create({
   summaryText: { fontSize: 15, fontWeight: '700', color: colors.ink, lineHeight: 21 },
   summaryNote: { fontSize: 13, color: colors.sub, marginTop: 6, lineHeight: 18 },
 });
+
+export default withPro(DebtAutopay, 'debt', { modal: true });

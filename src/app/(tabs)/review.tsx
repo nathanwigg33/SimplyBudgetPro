@@ -9,6 +9,7 @@ import { money, monthKey, monthLabel, shiftMonth, shortDate } from '../../lib/fo
 import { firstMonth, monthReview } from '../../lib/review';
 import { useStore } from '../../lib/store';
 import { colors, tc, typeMeta } from '../../lib/theme';
+import { withPro } from '../../components/ProLock';
 
 const SHOW_CATS = 6;
 const C = { worth: tc('#5B4CF0'), debt: tc('#C2410C'), saved: tc('#0EA5E9'), retire: tc('#0F9D8F'), spend: tc('#F2711C'), pink: tc('#DB2777') };
@@ -75,7 +76,7 @@ const signed = (n: number) => `${n >= 0 ? '+' : '−'}${money(Math.abs(n))}`;
 const tint = (hex: string) => `${hex}1A`;
 
 /** A look back at one month: the summary first, then spending, savings & net worth, debt and highlights. */
-export default function ReviewTab() {
+function ReviewTab() {
   const insets = useSafeAreaInsets();
   const categories = useStore((s) => s.categories);
   const txns = useStore((s) => s.txns);
@@ -421,3 +422,5 @@ const styles = StyleSheet.create({
   moreText: { fontSize: 14, fontWeight: '700', color: colors.brand },
   place: { fontSize: 15, fontWeight: '600', color: colors.ink, flex: 1 },
 });
+
+export default withPro(ReviewTab, 'review');

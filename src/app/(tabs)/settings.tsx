@@ -1,3 +1,5 @@
+import { ProTag } from '../../components/ProLock';
+import { trialDaysLeft, useEffectivePlan, usePlan } from '../../lib/plan';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -14,6 +16,17 @@ import { applyScheme } from '../../lib/scheme';
 import { accountKinds, colors, Scheme, schemePref, SchemePref, schemePreview } from '../../lib/theme';
 
 export default function Settings() {
+  const plan = useEffectivePlan();
+  const planRaw = usePlan();
+  const planText = plan.preview
+    ? `Previewing ${planRaw.preview === 'none' ? 'trial ended' : planRaw.preview}`
+    : plan.level === 'none'
+      ? 'Free trial ended · view only'
+      : plan.trial
+        ? `Pro free trial · ${trialDaysLeft(plan.trialEndsAt)} days left`
+        : planRaw.reason === 'paid'
+          ? plan.level === 'pro' ? 'Pro' : 'Basic'
+          : 'Pro · free during early access';
   const insets = useSafeAreaInsets();
   const name = useStore((s) => s.name);
   const setName = useStore((s) => s.setName);
@@ -282,6 +295,14 @@ export default function Settings() {
             <Text style={[styles.rowSub, { color: syncColor }]}>● {syncText}</Text>
           </View>
         </View>
+        <Tap style={[styles.row, styles.divider]} onPress={() => router.push('/plans')}>
+          <Text style={{ fontSize: 22, width: 34 }}>⭐</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Your plan</Text>
+            <Text style={[styles.rowSub, plan.level === 'none' && { color: colors.bad, fontWeight: '700' }]}>{planText}</Text>
+          </View>
+          <Icon name="chevron" size={16} color={colors.faint} />
+        </Tap>
         <Tap style={[styles.row, styles.divider]} onPress={() => router.push({ pathname: '/setup', params: { mode: 'again' } })}>
           <Text style={{ fontSize: 22, width: 34 }}>🧭</Text>
           <View style={{ flex: 1 }}>
@@ -293,7 +314,10 @@ export default function Settings() {
         <Tap style={[styles.row, styles.divider]} onPress={() => router.push('/notifications')}>
           <Text style={{ fontSize: 22, width: 34 }}>🔔</Text>
           <View style={{ flex: 1 }}>
-            <Text style={styles.rowTitle}>Notifications</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Text style={styles.rowTitle}>Notifications</Text>
+              {plan.level !== 'pro' ? <ProTag /> : null}
+            </View>
             <Text style={styles.rowSub}>Bill reminders, budget warnings and goal alerts</Text>
           </View>
           <Icon name="chevron" size={16} color={colors.faint} />

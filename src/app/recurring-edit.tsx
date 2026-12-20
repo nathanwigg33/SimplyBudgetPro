@@ -11,6 +11,7 @@ import { useStore } from '../lib/store';
 import { accountKinds, colors, tc } from '../lib/theme';
 import { refKey } from '../lib/transfers';
 import { Freq, MoneyRef, SplitPart } from '../lib/types';
+import { withPro } from '../components/ProLock';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
@@ -27,7 +28,7 @@ function addDays(iso: string, n: number) {
 const dayChip = (d: number) => (d === 31 ? 'Last' : String(d));
 const pretty = (iso: string) => fromISO(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
-export default function RecurringEditor() {
+function RecurringEditor() {
   const { id, dir } = useLocalSearchParams<{ id?: string; dir?: 'in' | 'out' }>();
   const list = useStore((s) => s.recurring);
   const cats = useStore((s) => s.categories);
@@ -434,3 +435,5 @@ const styles = StyleSheet.create({
   previewTitle: { fontSize: 13, fontWeight: '800', color: colors.brand, marginBottom: 4 },
   previewLine: { fontSize: 14, color: colors.ink, marginTop: 3 },
 });
+
+export default withPro(RecurringEditor, 'recurring', { modal: true });

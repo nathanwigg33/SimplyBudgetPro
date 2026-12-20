@@ -8,6 +8,7 @@ import { money } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors, tc } from '../lib/theme';
 import { Recurring } from '../lib/types';
+import { withPro } from '../components/ProLock';
 
 /** Roughly what it adds up to in a month, for the summary at the top. */
 function perMonth(r: Recurring) {
@@ -15,7 +16,7 @@ function perMonth(r: Recurring) {
   return r.amount * k;
 }
 
-export default function RecurringList() {
+function RecurringList() {
   const list = useStore((s) => s.recurring);
   const ins = list.filter((r) => r.direction === 'in');
   const outs = list.filter((r) => r.direction === 'out' && !r.contribTo);
@@ -109,3 +110,5 @@ const styles = StyleSheet.create({
   addText: { fontSize: 15, fontWeight: '700', color: colors.brand },
   foot: { fontSize: 12, color: colors.faint, marginTop: 24, lineHeight: 17, textAlign: 'center' },
 });
+
+export default withPro(RecurringList, 'recurring', { modal: true });

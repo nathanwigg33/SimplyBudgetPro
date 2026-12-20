@@ -9,6 +9,7 @@ import { goalSaved, refBalance } from '../lib/goals';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
 import { refKey } from '../lib/transfers';
+import { withPro } from '../components/ProLock';
 
 const num = (s: string) => {
   const n = parseFloat(s.replace(/[$,\s]/g, ''));
@@ -16,7 +17,7 @@ const num = (s: string) => {
 };
 
 /** Put money into a goal, or take some back out. */
-export default function GoalMove() {
+function GoalMove() {
   const { id, dir } = useLocalSearchParams<{ id: string; dir?: string }>();
   const s = useStore();
   const g = s.goals.find((x) => x.id === id);
@@ -130,3 +131,5 @@ const styles = StyleSheet.create({
   summaryText: { fontSize: 15, fontWeight: '800', color: colors.ink },
   summaryNote: { fontSize: 13, color: colors.sub, marginTop: 6 },
 });
+
+export default withPro(GoalMove, 'goals', { modal: true });

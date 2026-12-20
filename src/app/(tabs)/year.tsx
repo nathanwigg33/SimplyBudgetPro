@@ -10,6 +10,7 @@ import { firstMonth } from '../../lib/review';
 import { useStore } from '../../lib/store';
 import { colors, tc, typeMeta } from '../../lib/theme';
 import { CellStatus, MONTH_LETTERS, MONTH_SHORT, yearReview, YearMonth } from '../../lib/yearReview';
+import { withPro } from '../../components/ProLock';
 
 const IN = colors.good;
 const OUT = tc('#F2711C');
@@ -273,7 +274,7 @@ function Donut({ parts }: { parts: { type: keyof typeof typeMeta; value: number 
 }
 
 /** Year review: the year at a glance, then each month side by side. */
-export default function YearTab() {
+function YearTab() {
   const insets = useSafeAreaInsets();
   const categories = useStore((s) => s.categories);
   const txns = useStore((s) => s.txns);
@@ -618,3 +619,5 @@ const styles = StyleSheet.create({
   ctName: { textAlign: 'left', fontWeight: '600' },
   cCol: { width: 74 },
 });
+
+export default withPro(YearTab, 'year');

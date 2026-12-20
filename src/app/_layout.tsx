@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, AppState, View } from 'react-native';
@@ -8,11 +8,21 @@ import { useStore } from '../lib/store';
 import { signOut, startSync, useAuth, useSync } from '../lib/sync';
 import { refreshPush } from '../lib/push';
 import { refreshBell } from '../lib/bell';
+import { installReadOnlyGuard, refreshPlan, setReadOnlyHandler } from '../lib/plan';
 import { DESTINATIONS } from '../lib/nav';
 import { reloadApp } from '../lib/scheme';
 import { colors, isDark, isNight, schemePref } from '../lib/theme';
 
 const TAB_PATHS = new Set(DESTINATIONS.map((d) => d.path));
+
+// View only (trial over, no plan): changes are blocked and open the plans screen instead.
+installReadOnlyGuard();
+let lastBlocked = 0;
+setReadOnlyHandler(() => {
+  if (Date.now() - lastBlocked < 1500) return;
+  lastBlocked = Date.now();
+  setTimeout(() => router.push('/plans'), 0);
+});
 
 /** A "choose a new password" link from the reset email: /reset?token=… (web). */
 function linkResetToken() {
@@ -72,6 +82,7 @@ export default function RootLayout() {
       // Keep this device's notification setup fresh, and the 🔔 count current.
       void refreshPush();
       void refreshBell(true);
+      void refreshPlan(true);
     }
   }, [hydrated, token]);
   useEffect(() => {
@@ -121,6 +132,7 @@ export default function RootLayout() {
           <Stack.Screen name="goal-move" options={{ presentation: 'modal' }} />
           <Stack.Screen name="notifications" options={{ presentation: 'modal' }} />
           <Stack.Screen name="alerts" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="plans" options={{ presentation: 'modal' }} />
         </Stack>
       )}
     </SafeAreaProvider>
