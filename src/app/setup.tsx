@@ -35,6 +35,7 @@ import {
 } from '../lib/setup';
 import { SETUP_STEPS, SetupStep, STEP_INFO } from '../lib/setupSteps';
 import { useStore } from '../lib/store';
+import { queueTour } from '../lib/tour';
 import { colors, typeMeta, typeOrder } from '../lib/theme';
 import { AccountKind, CategoryType, Freq } from '../lib/types';
 
@@ -64,6 +65,7 @@ export default function Setup() {
   const step = steps[i];
 
   function leave() {
+    if (mode === 'first') queueTour();
     if (router.canGoBack()) router.back();
     else router.replace('/');
   }
@@ -104,7 +106,7 @@ export default function Setup() {
           {todo.length ? <Text style={styles.hint}>Skipped steps wait for you on Home under “Finish setting up”.</Text> : null}
         </ScrollView>
         <View style={{ paddingHorizontal: 24 }}>
-          <Tap onPress={() => router.replace('/')} style={styles.primary}>
+          <Tap onPress={() => (mode === 'first' && queueTour(), router.replace('/'))} style={styles.primary}>
             <Text style={styles.primaryText}>Go to my budget</Text>
           </Tap>
         </View>

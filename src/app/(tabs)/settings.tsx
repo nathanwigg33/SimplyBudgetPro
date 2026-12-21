@@ -9,6 +9,7 @@ import { Card, confirmAction, SectionTitle, Tap } from '../../components/ui';
 import { copyBackup, parseBackup, pickBackupFile, readClipboard, saveBackupFile } from '../../lib/backup';
 import { APP_NAME, LEGAL, openLink } from '../../lib/brand';
 import { isInstalled } from '../../lib/install';
+import { startTour } from '../../lib/tour';
 import { money } from '../../lib/format';
 import { itemValue, retirementKinds } from '../../lib/networth';
 import { useStore } from '../../lib/store';
@@ -320,6 +321,14 @@ export default function Settings() {
               {plan.level !== 'pro' ? <ProTag /> : null}
             </View>
             <Text style={styles.rowSub}>Bill reminders, budget warnings and goal alerts</Text>
+          </View>
+          <Icon name="chevron" size={16} color={colors.faint} />
+        </Tap>
+        <Tap style={[styles.row, styles.divider]} onPress={() => (router.navigate('/'), setTimeout(startTour, 600))}>
+          <Text style={{ fontSize: 22, width: 34 }}>🧭</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Show me around again</Text>
+            <Text style={styles.rowSub}>Replay the quick tour of the app</Text>
           </View>
           <Icon name="chevron" size={16} color={colors.faint} />
         </Tap>

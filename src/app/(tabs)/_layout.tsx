@@ -11,6 +11,7 @@ import { DESTINATIONS, MAX_FAVORITES, splitBar } from '../../lib/nav';
 import { useIsPro, useReadOnly } from '../../lib/plan';
 import { SIDEBAR, useWide } from '../../lib/layout';
 import { APP_NAME } from '../../lib/brand';
+import { Tour } from '../../components/Tour';
 import { ProTag } from '../../components/ProLock';
 import { useStore } from '../../lib/store';
 import { colors, scheme } from '../../lib/theme';
@@ -30,7 +31,7 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
     const r = routes.find((x) => x.name === k);
     const focused = current === k;
     return (
-      <Tap key={k} style={styles.item} onPress={() => !focused && r && navigateToTab(r.key)} accessibilityLabel={d.label}>
+      <Tap key={k} nativeID={`tour-tab-${k}`} style={styles.item} onPress={() => !focused && r && navigateToTab(r.key)} accessibilityLabel={d.label}>
         <Icon name={d.icon} size={24} color={focused ? colors.brand : colors.faint} strokeWidth={focused ? 2.3 : 1.9} />
         <Text style={[styles.label, focused && { color: colors.brand }]} numberOfLines={1}>
           {d.label}
@@ -44,13 +45,13 @@ function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   return (
     <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
       {left.map(item)}
-      <Tap onPress={() => router.push(readOnly ? '/plans' : '/add')} style={styles.plusWrap} accessibilityLabel="Add transaction">
+      <Tap nativeID="tour-add" onPress={() => router.push(readOnly ? '/plans' : '/add')} style={styles.plusWrap} accessibilityLabel="Add transaction">
         <LinearGradient colors={[colors.heroA, colors.heroC]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.plus}>
           <Text style={styles.plusText}>+</Text>
         </LinearGradient>
       </Tap>
       {right.map(item)}
-      <Tap style={styles.item} onPress={() => router.push('/more')} accessibilityLabel="All tabs">
+      <Tap nativeID="tour-more" style={styles.item} onPress={() => router.push('/more')} accessibilityLabel="All tabs">
         <Icon name="more" size={24} color={onMore ? colors.brand : colors.faint} strokeWidth={onMore ? 2.3 : 1.9} />
         <Text style={[styles.label, onMore && { color: colors.brand }]}>More</Text>
       </Tap>
@@ -73,7 +74,7 @@ function Sidebar({ state, navigateToTab }: BottomTabBarProps) {
   const row = (d: (typeof DESTINATIONS)[number]) => {
     const on = current === d.key;
     return (
-      <Tap key={d.key} onPress={() => go(d)} style={[styles.sideRow, on && styles.sideOn]} accessibilityLabel={d.title ?? d.label}>
+      <Tap key={d.key} nativeID={`tour-tab-${d.key}`} onPress={() => go(d)} style={[styles.sideRow, on && styles.sideOn]} accessibilityLabel={d.title ?? d.label}>
         <Icon name={d.icon} size={20} color={on ? colors.brand : colors.sub} strokeWidth={on ? 2.3 : 1.9} />
         <Text style={[styles.sideText, on && { color: colors.brand }]} numberOfLines={1}>
           {d.title ?? d.label}
@@ -90,7 +91,7 @@ function Sidebar({ state, navigateToTab }: BottomTabBarProps) {
         <Image source={require('../../../assets/logo.png')} style={styles.brandLogo} />
         <Text style={styles.brandName}>{APP_NAME}</Text>
       </View>
-      <Tap onPress={() => router.push(readOnly ? '/plans' : '/add')} accessibilityLabel="Add transaction">
+      <Tap nativeID="tour-add" onPress={() => router.push(readOnly ? '/plans' : '/add')} accessibilityLabel="Add transaction">
         <LinearGradient colors={[colors.heroA, colors.heroC]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.sideAdd}>
           <Text style={styles.sideAddText}>＋ Add transaction</Text>
         </LinearGradient>
@@ -111,6 +112,7 @@ export default function TabsLayout() {
   const wide = useWide();
   if (!onboarded) return <Redirect href="/welcome" />;
   return (
+    <View style={{ flex: 1 }}>
     <Tabs
       tabBar={(p) => (wide ? <Sidebar {...p} /> : <TabBar {...p} />)}
       screenLayout={
@@ -136,6 +138,8 @@ export default function TabsLayout() {
       <Tabs.Screen name="year" />
       <Tabs.Screen name="settings" />
     </Tabs>
+    <Tour />
+    </View>
   );
 }
 

@@ -327,7 +327,7 @@ export default function Home() {
                 ) : null}
               </Tap>
             ) : null}
-            <Tap onPress={() => router.navigate('/settings')} style={styles.gear} accessibilityLabel="Settings">
+            <Tap nativeID="tour-settings" onPress={() => router.navigate('/settings')} style={styles.gear} accessibilityLabel="Settings">
               <Icon name="gear" size={22} color="#fff" />
             </Tap>
           </View>
@@ -338,13 +338,15 @@ export default function Home() {
 
         <View style={styles.heroRow}>
           <View style={{ flex: 1 }}>
+            <View nativeID="tour-left" style={{ alignSelf: 'flex-start' }}>
             <Text style={styles.heroLabel}>{heroLabel}</Text>
             <Text style={[styles.heroBig, over && { color: OVER_RED }]} adjustsFontSizeToFit numberOfLines={1}>
               {money(Math.abs(s.leftInBudget))}
             </Text>
             <Text style={styles.heroSub}>of {money(s.outBudget)} budgeted</Text>
+            </View>
             {s.isCurrent && s.daysLeft > 0 && (
-              <View style={styles.safe}>
+              <View nativeID="tour-perday" style={styles.safe}>
                 <Text style={styles.safeBig}>{money(s.safePerDay)}/day</Text>
                 <Text style={styles.safeSub}>safe to spend · {s.daysLeft} days left</Text>
               </View>
