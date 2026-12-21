@@ -1,3 +1,5 @@
+import { GuideButton } from '../../components/GuideButton';
+import { useFirstVisitGuide } from '../../lib/tour';
 import { router } from 'expo-router';
 import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -16,6 +18,7 @@ const PER_MONTH: Record<Freq, number> = { monthly: 1, twiceMonthly: 2, biweekly:
 
 /** Everything retirement: total, estimate, this year's contributions, IRS limits, and each account. */
 function RetirementTab() {
+  useFirstVisitGuide('retirement');
   const insets = useSafeAreaInsets();
   const items = useStore((s) => s.worthItems);
   const txns = useStore((s) => s.txns);
@@ -60,12 +63,16 @@ function RetirementTab() {
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 50 }} keyboardShouldPersistTaps="handled">
       <View style={styles.titleRow}>
         <Text style={styles.h1}>Retirement</Text>
-        <Tap onPress={() => router.push({ pathname: '/asset', params: { group: 'retirement' } })} style={styles.addBtn}>
-          <Text style={styles.addText}>＋ Add</Text>
-        </Tap>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <GuideButton id="retirement" />
+          <Tap nativeID="g-ret-add" onPress={() => router.push({ pathname: '/asset', params: { group: 'retirement' } })} style={styles.addBtn}>
+            <Text style={styles.addText}>＋ Add</Text>
+          </Tap>
+        </View>
       </View>
 
       {accounts.length === 0 ? (
+        <View nativeID="g-ret-empty">
         <Card style={{ alignItems: 'center', paddingVertical: 28, marginTop: 14 }}>
           <Text style={{ fontSize: 42 }}>🌴</Text>
           <Text style={[styles.name, { fontSize: 18, marginTop: 8 }]}>Start tracking retirement</Text>
@@ -76,14 +83,17 @@ function RetirementTab() {
             <Text style={[styles.btnText, { color: '#fff' }]}>＋ Add a retirement account</Text>
           </Tap>
         </Card>
+        </View>
       ) : (
         <>
           {/* Total + estimate */}
           <Card style={{ marginTop: 14 }}>
+            <View nativeID="g-ret-total" style={{ alignSelf: 'flex-start' }}>
             <Text style={styles.label}>Saved for retirement</Text>
             <Text style={styles.big}>{money(total)}</Text>
             {monthlyIn > 0 && <Text style={styles.green}>+{money(monthlyIn)} going in each month</Text>}
-            <View style={styles.planRow}>
+            </View>
+            <View nativeID="g-ret-plan" style={styles.planRow}>
               {(
                 [
                   ['Your age', plan.age ? String(plan.age) : '', (t: string) => setPlan({ age: parseInt(t, 10) || undefined }), 2],
@@ -98,7 +108,7 @@ function RetirementTab() {
               ))}
             </View>
             {proj ? (
-              <View style={styles.proj}>
+              <View nativeID="g-ret-proj" style={styles.proj}>
                 <Text style={styles.projLabel}>At {plan.retireAge} you could have about</Text>
                 <Text style={styles.projBig}>{money(Math.round(proj.total / 1000) * 1000)}</Text>
                 <Text style={styles.projSub}>
@@ -111,6 +121,7 @@ function RetirementTab() {
           </Card>
 
           {/* This year */}
+          <View nativeID="g-ret-year">
           <Text style={styles.section}>This year</Text>
           <Card>
             <View style={styles.rowBetween}>
@@ -144,11 +155,12 @@ function RetirementTab() {
               })}
             <Text style={[styles.small, { marginTop: 10 }]}>Counts contributions logged in {year}. Resets January 1.</Text>
           </Card>
+          </View>
 
           {/* IRS limits */}
           {groups.length > 0 && (
             <>
-              <Text style={styles.section}>IRS limits for {groups[0].year}</Text>
+              <Text nativeID="g-ret-limits" style={styles.section}>IRS limits for {groups[0].year}</Text>
               <Card>
                 {groups.map((g, i) => {
                   const pct = Math.min(1, g.used / g.amount);
@@ -188,8 +200,8 @@ function RetirementTab() {
           )}
 
           {/* Accounts */}
-          <Text style={styles.section}>Accounts</Text>
-          {rows.map((r) => {
+          <Text nativeID="g-ret-accounts" style={styles.section}>Accounts</Text>
+          {rows.map((r, i) => {
             const kind = retirementKinds.find((k) => k.k === r.a.retirementKind)?.label ?? 'Retirement';
             return (
               <Card key={r.a.id} style={{ marginBottom: 12 }}>
@@ -209,7 +221,7 @@ function RetirementTab() {
                   <Text style={styles.mid}>{money(r.value)}</Text>
                   <Icon name="chevron" size={16} color={colors.faint} />
                 </Tap>
-                <Tap onPress={() => router.push({ pathname: '/contrib', params: { key: `item:${r.a.id}` } })} style={[styles.contrib, !r.contrib && { backgroundColor: tc('#ECEAFE') }]}>
+                <Tap nativeID={i === 0 ? 'g-ret-contrib' : undefined} onPress={() => router.push({ pathname: '/contrib', params: { key: `item:${r.a.id}` } })} style={[styles.contrib, !r.contrib && { backgroundColor: tc('#ECEAFE') }]}>
                   <Text style={[styles.contribText, !r.contrib && { color: colors.brand }]}>
                     {r.contrib
                       ? `🔁 ${money(r.contrib.amount)}${r.contrib.match ? ` + ${money(r.contrib.match)} match` : ''} each payday${r.contrib.auto ? '' : ' (asks first)'}`

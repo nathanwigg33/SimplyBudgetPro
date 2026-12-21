@@ -1,3 +1,5 @@
+import { GuideButton } from '../components/GuideButton';
+import { useFirstVisitGuide } from '../lib/tour';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -12,6 +14,7 @@ import { useStore } from '../lib/store';
 import { colors, typeMeta, typeOrder } from '../lib/theme';
 
 export default function AddTxn() {
+  useFirstVisitGuide('add');
   const insets = useSafeAreaInsets();
   const { id, date: dateParam } = useLocalSearchParams<{ id?: string; date?: string }>();
   const txns = useStore((s) => s.txns);
@@ -154,7 +157,7 @@ export default function AddTxn() {
         <Tap onPress={() => router.back()} style={styles.iconBtn} hitSlop={10}>
           <Icon name="close" size={20} color={colors.ink} />
         </Tap>
-        <View style={styles.seg}>
+        <View nativeID="g-add-seg" style={styles.seg}>
           {(['out', 'in'] as const).map((d) => (
             <Tap
               key={d}
@@ -183,12 +186,12 @@ export default function AddTxn() {
             <Text style={{ fontSize: 17 }}>🗑</Text>
           </Tap>
         ) : (
-          <View style={{ width: 40 }} />
+          <GuideButton id="add" />
         )}
       </View>
 
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={styles.amountWrap}>
+        <View nativeID="g-add-amount" style={styles.amountWrap}>
           <Text style={[styles.amount, { color: direction === 'in' ? colors.good : colors.ink }, !amount && { color: colors.faint }]} adjustsFontSizeToFit numberOfLines={1}>
             <Text style={styles.dollar}>$</Text>
             {pretty}
@@ -196,7 +199,7 @@ export default function AddTxn() {
           {isRefund && <Text style={styles.refund}>Counts as a refund — lowers {cat!.name} spending</Text>}
         </View>
 
-        <View style={styles.pad20}>
+        <View nativeID="g-add-desc" style={styles.pad20}>
           <TextInput value={desc} onChangeText={onDesc} placeholder="What was it? (e.g. Kroger)" placeholderTextColor={colors.faint} style={styles.desc} returnKeyType="done" />
           {suggestions.length > 0 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
@@ -208,7 +211,7 @@ export default function AddTxn() {
         </View>
 
         <Text style={styles.label}>Category</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
+        <ScrollView nativeID="g-add-cat" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
           {orderedCats.map((c) => {
             const on = c.id === catId;
             const m = typeMeta[c.type];
@@ -249,14 +252,14 @@ export default function AddTxn() {
         )}
 
         <Text style={styles.label}>Paid with</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
+        <ScrollView nativeID="g-add-acct" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
           {accts.map((a) => (
             <Chip key={a.id} label={a.name} active={a.id === acctId} onPress={() => setAcctId(a.id)} color={colors.ink} />
           ))}
         </ScrollView>
 
         <Text style={styles.label}>When</Text>
-        <View style={[styles.pad20, { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }]}>
+        <View nativeID="g-add-when" style={[styles.pad20, { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }]}>
           <Chip label="Today" active={date === today} onPress={() => setDate(today)} color={colors.ink} />
           <Chip label="Yesterday" active={date === yesterday} onPress={() => setDate(yesterday)} color={colors.ink} />
           <View style={styles.stepper}>
@@ -272,14 +275,14 @@ export default function AddTxn() {
       </ScrollView>
 
       <View style={[styles.padArea, { paddingBottom: Math.max(insets.bottom, 14) }]}>
-        <View style={styles.keys}>
+        <View nativeID="g-add-keys" style={styles.keys}>
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map((k) => (
             <Tap key={k} onPress={() => press(k)} haptic={false} style={styles.key}>
               <Text style={styles.keyText}>{k}</Text>
             </Tap>
           ))}
         </View>
-        <Tap onPress={save} disabled={!canSave} style={[styles.save, !canSave && { opacity: 0.4 }]}>
+        <Tap nativeID="g-add-save" onPress={save} disabled={!canSave} style={[styles.save, !canSave && { opacity: 0.4 }]}>
           <Text style={styles.saveText}>{existing ? 'Save changes' : direction === 'in' ? 'Add money in' : 'Add expense'}</Text>
         </Tap>
       </View>

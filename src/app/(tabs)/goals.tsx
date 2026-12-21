@@ -1,3 +1,5 @@
+import { GuideButton } from '../../components/GuideButton';
+import { useFirstVisitGuide } from '../../lib/tour';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React from 'react';
@@ -13,6 +15,7 @@ import { withPro } from '../../components/ProLock';
 
 /** Savings goals: a header with the total, then a grid of goal rings. */
 function GoalsTab() {
+  useFirstVisitGuide('goals');
   const insets = useSafeAreaInsets();
   const s = useStore();
   const goals = s.goals.filter((g) => !g.archived);
@@ -27,12 +30,15 @@ function GoalsTab() {
       <LinearGradient colors={[colors.heroA, colors.heroB, colors.heroC]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.header, { paddingTop: insets.top + 14 }]}>
         <View style={styles.titleRow}>
           <Text style={styles.h1}>Goals</Text>
-          <Tap onPress={() => router.push('/goal-edit')} style={styles.addBtn} accessibilityLabel="Add a goal">
-            <Text style={styles.addText}>＋ New goal</Text>
-          </Tap>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <GuideButton id="goals" light />
+            <Tap nativeID="g-goals-add" onPress={() => router.push('/goal-edit')} style={styles.addBtn} accessibilityLabel="Add a goal">
+              <Text style={styles.addText}>＋ New goal</Text>
+            </Tap>
+          </View>
         </View>
         {goals.length > 0 ? (
-          <>
+          <View nativeID="g-goals-total">
             <Text style={styles.eyebrow}>
               Saving toward {goals.length === 1 ? '1 goal' : `${goals.length} goals`}
               {reached ? ` · ${reached} reached 🎉` : ''}
@@ -45,7 +51,7 @@ function GoalsTab() {
               <View style={[styles.barFill, { width: `${pct * 100}%` }]} />
             </View>
             <Text style={styles.barText}>{Math.round(pct * 100)}% of the way there</Text>
-          </>
+          </View>
         ) : (
           <Text style={styles.eyebrow}>Put money aside for the things you want</Text>
         )}
@@ -53,7 +59,7 @@ function GoalsTab() {
 
       <View style={{ paddingHorizontal: 16, marginTop: -22 }}>
         {goals.length === 0 ? (
-          <View style={styles.empty}>
+          <View nativeID="g-goals-empty" style={styles.empty}>
             <Text style={{ fontSize: 46 }}>🎯</Text>
             <Text style={styles.emptyT}>Save for something</Text>
             <Text style={styles.emptyS}>An emergency fund, a trip, a new car. Set an amount and a date, and see how much to put away each month.</Text>
@@ -69,7 +75,7 @@ function GoalsTab() {
             </Tap>
           </View>
         ) : (
-          <View style={styles.grid}>
+          <View nativeID="g-goals-grid" style={styles.grid}>
             {goals.map((g) => (
               <GoalTile key={g.id} g={g} />
             ))}

@@ -1,3 +1,5 @@
+import { GuideButton } from '../../components/GuideButton';
+import { useFirstVisitGuide } from '../../lib/tour';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -42,13 +44,13 @@ function Sparkline({ points, color, width = 300, height = 56 }: { points: number
 
 function Section({ title, right, children }: { title: string; right?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <>
+    <View nativeID={`g-sec-${title.toLowerCase().replace(/[^a-z]+/g, '-')}`}>
       <View style={styles.sectionRow}>
         <Text style={styles.section}>{title}</Text>
         {right}
       </View>
       <View style={styles.card}>{children}</View>
-    </>
+    </View>
   );
 }
 
@@ -77,6 +79,7 @@ const tint = (hex: string) => `${hex}1A`;
 
 /** A look back at one month: the summary first, then spending, savings & net worth, debt and highlights. */
 function ReviewTab() {
+  useFirstVisitGuide('review');
   const insets = useSafeAreaInsets();
   const categories = useStore((s) => s.categories);
   const txns = useStore((s) => s.txns);
@@ -109,8 +112,11 @@ function ReviewTab() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 50 }}>
       <LinearGradient colors={[colors.heroA, colors.heroB, colors.heroC]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.header, { paddingTop: insets.top + 16 }]}>
+        <View style={{ position: 'absolute', right: 16, top: insets.top + 10, zIndex: 2 }}>
+          <GuideButton id="review" light />
+        </View>
         <Text style={styles.eyebrow}>MONTHLY REVIEW</Text>
-        <View style={styles.monthRow}>
+        <View nativeID="g-rev-month" style={styles.monthRow}>
           <Tap onPress={() => canBack && setMonth(shiftMonth(month, -1))} style={[styles.arrow, !canBack && { opacity: 0.35 }]} accessibilityLabel="Previous month">
             <View style={{ transform: [{ rotate: '180deg' }] }}>
               <Icon name="chevron" size={20} color="#fff" />
@@ -138,7 +144,7 @@ function ReviewTab() {
         ) : (
           <>
             {/* Summary */}
-            <LinearGradient colors={kept ? [tc('#0B9466'), tc('#1FBF7F')] : [tc('#C9303A'), tc('#F0606A')]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.summary}>
+            <LinearGradient nativeID="g-rev-summary" colors={kept ? [tc('#0B9466'), tc('#1FBF7F')] : [tc('#C9303A'), tc('#F0606A')]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.summary}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.sumEyebrow}>{kept ? (s.isCurrent ? '🎉 Left over so far' : '🎉 You kept') : '⚠️ You overspent by'}</Text>
@@ -172,7 +178,7 @@ function ReviewTab() {
             </LinearGradient>
 
             {/* Quick stats */}
-            <View style={styles.stats}>
+            <View nativeID="g-rev-stats" style={styles.stats}>
               <View style={styles.stat}>
                 <Text style={styles.statLabel}>📈 Net worth</Text>
                 <Text style={[styles.statVal, worth && { color: worth.netChange >= 0 ? colors.good : colors.bad }]} numberOfLines={1} adjustsFontSizeToFit>

@@ -1,3 +1,5 @@
+import { GuideButton } from '../components/GuideButton';
+import { useFirstVisitGuide } from '../lib/tour';
 import { router } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -17,6 +19,7 @@ function perMonth(r: Recurring) {
 }
 
 function RecurringList() {
+  useFirstVisitGuide('recurring');
   const list = useStore((s) => s.recurring);
   const ins = list.filter((r) => r.direction === 'in');
   const outs = list.filter((r) => r.direction === 'out' && !r.contribTo);
@@ -29,14 +32,16 @@ function RecurringList() {
         <Tap onPress={() => router.back()} style={styles.iconBtn}>
           <Icon name="close" size={20} color={colors.ink} />
         </Tap>
-        <Text style={styles.title}>Recurring</Text>
-        <View style={{ width: 40 }} />
+        <Text style={styles.title}>Bills & paychecks</Text>
+        <GuideButton id="recurring" />
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 60 }}>
-        <DueList />
+        <View nativeID="g-rec-due">
+          <DueList />
+        </View>
 
         {list.length > 0 && (
-          <View style={styles.sumRow}>
+          <View nativeID="g-rec-sum" style={styles.sumRow}>
             <View style={styles.sum}>
               <Text style={styles.sumLabel}>Coming in / month</Text>
               <Text style={[styles.sumVal, { color: colors.good }]}>{money(active(ins))}</Text>
@@ -50,7 +55,7 @@ function RecurringList() {
 
         <Text style={styles.label}>Paychecks & money in</Text>
         {ins.length ? (
-          <View style={styles.card}>
+          <View nativeID="g-rec-ins" style={styles.card}>
             {ins.map((r, i) => (
               <RecurringRow key={r.id} r={r} first={i === 0} />
             ))}
@@ -58,13 +63,13 @@ function RecurringList() {
         ) : (
           <Text style={styles.none}>None yet.</Text>
         )}
-        <Tap onPress={() => router.push({ pathname: '/recurring-edit', params: { dir: 'in' } })} style={styles.add}>
+        <Tap nativeID="g-rec-addin" onPress={() => router.push({ pathname: '/recurring-edit', params: { dir: 'in' } })} style={styles.add}>
           <Text style={styles.addText}>＋ Add a paycheck</Text>
         </Tap>
 
         <Text style={styles.label}>Bills & money out</Text>
         {outs.length ? (
-          <View style={styles.card}>
+          <View nativeID="g-rec-outs" style={styles.card}>
             {outs.map((r, i) => (
               <RecurringRow key={r.id} r={r} first={i === 0} />
             ))}
@@ -72,7 +77,7 @@ function RecurringList() {
         ) : (
           <Text style={styles.none}>None yet.</Text>
         )}
-        <Tap onPress={() => router.push({ pathname: '/recurring-edit', params: { dir: 'out' } })} style={styles.add}>
+        <Tap nativeID="g-rec-addout" onPress={() => router.push({ pathname: '/recurring-edit', params: { dir: 'out' } })} style={styles.add}>
           <Text style={styles.addText}>＋ Add a bill</Text>
         </Tap>
 
@@ -87,7 +92,7 @@ function RecurringList() {
           </>
         )}
 
-        <Text style={styles.foot}>
+        <Text nativeID="g-rec-foot" style={styles.foot}>
           ⚡ Auto items log themselves on their date. ✋ Confirm items wait for you to check the amount. Either way they show up on Home and in Activity with 🔁.
         </Text>
       </ScrollView>

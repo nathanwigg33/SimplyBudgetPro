@@ -1,3 +1,4 @@
+import { Tour } from '../components/Tour';
 import { listenForInstall } from '../lib/install';
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -162,6 +163,7 @@ export default function RootLayout() {
           <Stack.Screen name="install" options={modal} />
         </Stack>
       )}
+      {hydrated && token && synced && !resetToken ? <Tour /> : null}
     </SafeAreaProvider>
   );
 }

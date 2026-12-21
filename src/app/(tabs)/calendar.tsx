@@ -1,3 +1,5 @@
+import { GuideButton } from '../../components/GuideButton';
+import { useFirstVisitGuide } from '../../lib/tour';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -59,6 +61,7 @@ function act(e: CalEvent) {
 }
 
 function CalendarTab() {
+  useFirstVisitGuide('calendar');
   const insets = useSafeAreaInsets();
   const s = useStore();
   const month = s.month;
@@ -131,7 +134,10 @@ function CalendarTab() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 50 }} showsVerticalScrollIndicator={false}>
       <LinearGradient colors={[colors.heroA, colors.heroB, colors.heroC]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.header, { paddingTop: insets.top + 14 }]}>
-        <Text style={styles.h1}>Calendar</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={styles.h1}>Calendar</Text>
+          <GuideButton id="calendar" light />
+        </View>
         <View style={{ marginTop: 12 }}>
           {view === 'month' ? (
             <MonthSwitcher light />
@@ -155,6 +161,7 @@ function CalendarTab() {
       </LinearGradient>
 
       {/* This month at a glance */}
+      <View nativeID="g-cal-glance">
       <MonthGlance
         label={month === today.slice(0, 7) ? 'This month at a glance' : month < today ? 'That month at a glance' : 'Coming up that month'}
         billsTotal={cal.billsTotal}
@@ -165,10 +172,11 @@ function CalendarTab() {
         budget={spendBudget}
         monthPct={month === today.slice(0, 7) ? Number(today.slice(8)) / cal.days.length : undefined}
       />
+      </View>
 
       <View style={{ paddingHorizontal: 16 }}>
         {acct && cal.lowest ? (
-          <Tap onPress={() => accts.length > 1 && setAcctId(accts[(accts.findIndex((a) => a.id === acctId) + 1) % accts.length].id)} style={styles.balLine}>
+          <Tap onPress={() => accts.length > 1 && setAcctId(accts[(accts.findIndex((a) => a.id === acctId) + 1) % accts.length].id)} nativeID="g-cal-balance" style={styles.balLine}>
             <Text style={styles.balText} numberOfLines={2}>
               🏦 {acct.name}: <Text style={{ fontWeight: '800', color: colors.ink }}>{money(cal.days.find((d) => d.date === today)?.balance ?? 0)}</Text> now · lowest{' '}
               <Text style={{ fontWeight: '800', color: cal.lowest.balance < 0 ? colors.bad : colors.ink }}>{money(cal.lowest.balance)}</Text> on {shortDay(cal.lowest.date)}
@@ -179,7 +187,7 @@ function CalendarTab() {
 
         {/* No-spend streak */}
         {month <= today.slice(0, 7) ? (
-          <View style={styles.streak}>
+          <View nativeID="g-cal-streak" style={styles.streak}>
             <Text style={{ fontSize: 26 }}>🌱</Text>
             <View style={{ flex: 1 }}>
               <Text style={styles.streakTitle}>{month === today.slice(0, 7) ? (streak > 0 ? `${streak}-day no-spend streak` : 'No-spend streak: start one today') : `${noSpendDays} no-spend days`}</Text>
@@ -191,14 +199,14 @@ function CalendarTab() {
         ) : null}
 
         {/* View + filters */}
-        <View style={styles.toggle}>
+        <View nativeID="g-cal-toggle" style={styles.toggle}>
           {(['month', 'week'] as const).map((v) => (
             <Tap key={v} onPress={() => switchView(v)} style={[styles.toggleBtn, view === v && styles.toggleOn]}>
               <Text style={[styles.toggleText, view === v && { color: colors.ink }]}>{v === 'month' ? 'Month' : 'Week'}</Text>
             </Tap>
           ))}
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }} style={{ marginTop: 10 }}>
+        <ScrollView nativeID="g-cal-filters" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }} style={{ marginTop: 10 }}>
           {FILTERS.map((f) => (
             <Chip key={f.k} label={f.label} active={filter === f.k} onPress={() => setFilter(f.k)} />
           ))}
@@ -207,7 +215,7 @@ function CalendarTab() {
         {view === 'month' ? (
           <>
             {/* The month */}
-            <View style={[styles.card, SWIPE]} {...pan.panHandlers}>
+            <View nativeID="g-cal-grid" style={[styles.card, SWIPE]} {...pan.panHandlers}>
               <View style={styles.weekRow}>
                 {WEEK.map((w, i) => (
                   <Text key={i} style={styles.weekday}>
@@ -268,10 +276,12 @@ function CalendarTab() {
             </View>
 
             {/* The chosen day */}
-            <DayPanel day={day} dv={dv} today={today} acctName={acct?.name} />
+            <View nativeID="g-cal-day">
+              <DayPanel day={day} dv={dv} today={today} acctName={acct?.name} />
+            </View>
           </>
         ) : (
-          <View style={SWIPE} {...pan.panHandlers}>
+          <View nativeID="g-cal-week" style={SWIPE} {...pan.panHandlers}>
             {(() => {
               const wk = Array.from({ length: 7 }, (_, k) => plus(weekStart, k))
                 .map((iso) => dayAt(iso))

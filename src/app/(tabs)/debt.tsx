@@ -1,3 +1,5 @@
+import { GuideButton } from '../../components/GuideButton';
+import { useFirstVisitGuide } from '../../lib/tour';
 import { router } from 'expo-router';
 import React, { useEffect, useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -12,6 +14,7 @@ import { withPro } from '../../components/ProLock';
 
 /** Simple and clean: what you owe, when you'll be free, and each debt with its own progress bar. */
 function DebtTab() {
+  useFirstVisitGuide('debt');
   const insets = useSafeAreaInsets();
   const accounts = useStore((s) => s.accounts);
   const items = useStore((s) => s.worthItems);
@@ -54,12 +57,16 @@ function DebtTab() {
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 50 }} showsVerticalScrollIndicator={false}>
       <View style={styles.titleRow}>
         <Text style={styles.h1}>Debt</Text>
-        <Tap onPress={() => router.push({ pathname: '/asset', params: { debt: '1' } })} style={styles.addBtn} accessibilityLabel="Add a debt">
-          <Text style={styles.addText}>＋ Add</Text>
-        </Tap>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <GuideButton id="debt" />
+          <Tap nativeID="g-debt-add" onPress={() => router.push({ pathname: '/asset', params: { debt: '1' } })} style={styles.addBtn} accessibilityLabel="Add a debt">
+            <Text style={styles.addText}>＋ Add</Text>
+          </Tap>
+        </View>
       </View>
 
       {/* Summary */}
+      <View nativeID="g-debt-summary">
       <Card style={{ marginTop: 14 }}>
         <Text style={styles.label}>You owe</Text>
         <Text style={styles.big} adjustsFontSizeToFit numberOfLines={1}>
@@ -86,7 +93,7 @@ function DebtTab() {
           </>
         )}
       </Card>
-
+      </View>
       {toCelebrate.map((d) => (
         <Tap key={d.key} onPress={() => (tap('success'), setPlan({ celebrated: [...plan.celebrated, d.key] }))} style={styles.party}>
           <Text style={{ fontSize: 26 }}>🎉</Text>
@@ -98,7 +105,7 @@ function DebtTab() {
       ))}
 
       {needsInfo.length > 0 && (
-        <Tap onPress={() => router.push({ pathname: '/debt-detail', params: { key: needsInfo[0].key } })} style={styles.nudge}>
+        <Tap nativeID="g-debt-nudge" onPress={() => router.push({ pathname: '/debt-detail', params: { key: needsInfo[0].key } })} style={styles.nudge}>
           <Text style={{ fontSize: 18 }}>✏️</Text>
           <Text style={styles.nudgeText}>
             Add the APR & minimum for <Text style={{ fontWeight: '800' }}>{needsInfo.length === 1 ? needsInfo[0].name : `${needsInfo.length} debts`}</Text> to make your plan exact
@@ -120,6 +127,7 @@ function DebtTab() {
       {/* Debts, in payoff order */}
       {debts.length > 0 && (
         <>
+          <View nativeID="g-debt-list">
           <Text style={styles.section}>Your debts</Text>
           <Card style={{ paddingVertical: 4 }}>
             {ordered.map((d, i) => {
@@ -153,8 +161,8 @@ function DebtTab() {
               );
             })}
           </Card>
-
-          <Tap onPress={() => router.push('/debt-plan')} style={styles.planRow}>
+          </View>
+          <Tap nativeID="g-debt-plan" onPress={() => router.push('/debt-plan')} style={styles.planRow}>
             <Text style={{ fontSize: 22 }}>{plan.strategy === 'snowball' ? '❄️' : '⛰️'}</Text>
             <View style={{ flex: 1, marginLeft: 12 }}>
               <Text style={styles.name}>
@@ -168,7 +176,7 @@ function DebtTab() {
       )}
 
       {debts.length === 0 && !paidOff.length && (
-        <Tap onPress={() => router.push({ pathname: '/asset', params: { debt: '1' } })} style={[styles.planRow, { justifyContent: 'center' }]}>
+        <Tap nativeID="g-debt-empty" onPress={() => router.push({ pathname: '/asset', params: { debt: '1' } })} style={[styles.planRow, { justifyContent: 'center' }]}>
           <Text style={[styles.name, { color: colors.brand }]}>＋ Add a loan or card balance</Text>
         </Tap>
       )}

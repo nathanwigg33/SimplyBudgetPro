@@ -1,3 +1,5 @@
+import { GuideButton } from '../../components/GuideButton';
+import { useFirstVisitGuide } from '../../lib/tour';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useMemo } from 'react';
@@ -28,6 +30,7 @@ function tint(hex: string) {
 }
 
 function Worth() {
+  useFirstVisitGuide('worth');
   const insets = useSafeAreaInsets();
   const accounts = useStore((s) => s.accounts);
   const items = useStore((s) => s.worthItems);
@@ -115,10 +118,15 @@ function Worth() {
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 50 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
       <LinearGradient colors={[colors.heroA, colors.heroB, colors.heroC]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { paddingTop: insets.top + 18 }]}>
         <View style={styles.blobA} />
-        <Text style={styles.heroLabel}>Net worth</Text>
-        <Text style={styles.heroBig} adjustsFontSizeToFit numberOfLines={1}>
-          {money(sum.net)}
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+          <View nativeID="g-worth-net" style={{ flexShrink: 1 }}>
+            <Text style={styles.heroLabel}>Net worth</Text>
+            <Text style={styles.heroBig} adjustsFontSizeToFit numberOfLines={1}>
+              {money(sum.net)}
+            </Text>
+          </View>
+          <GuideButton id="worth" light />
+        </View>
         {base && snapshots.length > 1 ? (
           <View style={styles.deltaPill}>
             <Text style={styles.deltaText}>
@@ -128,7 +136,7 @@ function Worth() {
         ) : (
           <Text style={styles.heroSub}>What you own minus what you owe</Text>
         )}
-        <View style={styles.heroSplit}>
+        <View nativeID="g-worth-split" style={styles.heroSplit}>
           <View style={{ flex: 1 }}>
             <Text style={styles.splitLabel}>What you own</Text>
             <Text style={styles.splitVal}>{money(sum.assets)}</Text>
@@ -143,6 +151,7 @@ function Worth() {
 
       <View style={styles.body}>
         {empty ? (
+          <View nativeID="g-worth-empty">
           <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
             <Text style={{ fontSize: 40 }}>🧭</Text>
             <Text style={[styles.rowTitle, { fontSize: 18, marginTop: 10 }]}>See everything in one number</Text>
@@ -156,12 +165,15 @@ function Worth() {
               <Text style={[styles.ctaText, { color: colors.ink }]}>＋ Add something you owe</Text>
             </Tap>
           </Card>
+          </View>
         ) : (
           <>
-            <Card>
-              <WorthChart snapshots={snapshots} current={sum.net} />
-            </Card>
-            <View style={styles.actions}>
+            <View nativeID="g-worth-chart">
+              <Card>
+                <WorthChart snapshots={snapshots} current={sum.net} />
+              </Card>
+            </View>
+            <View nativeID="g-worth-actions" style={styles.actions}>
               {(
                 [
                   ['card', '💳', 'Pay a card'],
@@ -179,6 +191,7 @@ function Worth() {
         )}
 
         {missing.length > 0 && (
+          <View nativeID="g-worth-nudge">
           <Card style={[styles.nudge, { marginTop: 14 }]}>
             <Text style={styles.nudgeTitle}>💡 Add balances to your budget accounts</Text>
             <Text style={styles.nudgeSub}>Enter each balance once and it keeps itself up to date as you log spending.</Text>
@@ -192,10 +205,11 @@ function Worth() {
               ))}
             </View>
           </Card>
+          </View>
         )}
 
         {!empty && (
-          <>
+          <View nativeID="g-worth-use">
             <SectionTitle>Money you can actually use</SectionTitle>
             <Card>
               <View style={styles.useRow}>
@@ -253,7 +267,7 @@ function Worth() {
                 </>
               )}
             </Card>
-          </>
+          </View>
         )}
 
         {retire.length > 0 && (
@@ -269,6 +283,7 @@ function Worth() {
 
         {!empty && (
           <>
+            <View nativeID="g-worth-own">
             <SectionTitle
               right={
                 <Tap onPress={() => router.push({ pathname: '/asset', params: { debt: '0' } })}>
@@ -279,6 +294,8 @@ function Worth() {
               What you own
             </SectionTitle>
             {assetsByGroup.length ? assetsByGroup.map((g) => groupBlock(g, false)) : <Text style={styles.none}>Nothing yet</Text>}
+            </View>
+            <View nativeID="g-worth-owe">
 
             <SectionTitle
               right={
@@ -290,6 +307,7 @@ function Worth() {
               What you owe
             </SectionTitle>
             {debtsByGroup.length ? debtsByGroup.map((g) => groupBlock(g, true)) : <Text style={styles.none}>No debts added 🎉</Text>}
+            </View>
 
             {transfers.length > 0 && (
               <>

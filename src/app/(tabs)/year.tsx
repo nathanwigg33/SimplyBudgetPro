@@ -1,3 +1,5 @@
+import { GuideButton } from '../../components/GuideButton';
+import { useFirstVisitGuide } from '../../lib/tour';
 import { LinearGradient } from 'expo-linear-gradient';
 import React, { useMemo, useState } from 'react';
 import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -33,13 +35,13 @@ function useWidth() {
 
 function Section({ title, right, children, pad = true }: { title: string; right?: React.ReactNode; children: React.ReactNode; pad?: boolean }) {
   return (
-    <>
+    <View nativeID={`g-sec-${title.toLowerCase().replace(/[^a-z]+/g, '-')}`}>
       <View style={styles.sectionRow}>
         <Text style={styles.section}>{title}</Text>
         {right}
       </View>
       <View style={[styles.card, pad && { padding: 16 }]}>{children}</View>
-    </>
+    </View>
   );
 }
 
@@ -275,6 +277,7 @@ function Donut({ parts }: { parts: { type: keyof typeof typeMeta; value: number 
 
 /** Year review: the year at a glance, then each month side by side. */
 function YearTab() {
+  useFirstVisitGuide('year');
   const insets = useSafeAreaInsets();
   const categories = useStore((s) => s.categories);
   const txns = useStore((s) => s.txns);
@@ -307,8 +310,11 @@ function YearTab() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: 50 }}>
       <LinearGradient colors={[colors.heroA, colors.heroB, colors.heroC]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.header, { paddingTop: insets.top + 16 }]}>
+        <View style={{ position: 'absolute', right: 16, top: insets.top + 10, zIndex: 2 }}>
+          <GuideButton id="year" light />
+        </View>
         <Text style={styles.eyebrow}>YEARLY REVIEW</Text>
-        <View style={styles.yearRow}>
+        <View nativeID="g-year-row" style={styles.yearRow}>
           <Tap onPress={() => year > firstYear && changeYear(-1)} style={[styles.arrow, year <= firstYear && { opacity: 0.35 }]} accessibilityLabel="Previous year">
             <View style={{ transform: [{ rotate: '180deg' }] }}>
               <Icon name="chevron" size={20} color="#fff" />
@@ -370,7 +376,7 @@ function YearTab() {
             </LinearGradient>
 
             {/* Quick stats */}
-            <View style={styles.stats}>
+            <View nativeID="g-year-stats" style={styles.stats}>
               <View style={styles.stat}>
                 <Text style={styles.statLabel}>📈 Net worth</Text>
                 <Text style={[styles.statVal, netChange !== undefined && { color: netChange >= 0 ? colors.good : colors.bad }]} numberOfLines={1} adjustsFontSizeToFit>

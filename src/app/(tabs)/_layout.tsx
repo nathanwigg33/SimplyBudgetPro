@@ -11,7 +11,6 @@ import { DESTINATIONS, MAX_FAVORITES, splitBar } from '../../lib/nav';
 import { useIsPro, useReadOnly } from '../../lib/plan';
 import { SIDEBAR, useWide } from '../../lib/layout';
 import { APP_NAME } from '../../lib/brand';
-import { Tour } from '../../components/Tour';
 import { ProTag } from '../../components/ProLock';
 import { useStore } from '../../lib/store';
 import { colors, scheme } from '../../lib/theme';
@@ -138,7 +137,6 @@ export default function TabsLayout() {
       <Tabs.Screen name="year" />
       <Tabs.Screen name="settings" />
     </Tabs>
-    <Tour />
     </View>
   );
 }

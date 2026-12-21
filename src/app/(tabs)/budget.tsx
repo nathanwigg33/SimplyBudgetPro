@@ -2,12 +2,14 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GuideButton } from '../../components/GuideButton';
 import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { Bar, Card, Chip, EmojiBadge, Tap } from '../../components/ui';
 import { CatLine } from '../../lib/calc';
 import { money } from '../../lib/format';
 import { colors, tc, typeMeta, typeOrder } from '../../lib/theme';
 import { useWide } from '../../lib/layout';
+import { useFirstVisitGuide } from '../../lib/tour';
 import { CategoryType } from '../../lib/types';
 import { useSummary } from '../../lib/useSummary';
 
@@ -15,6 +17,7 @@ type Filter = 'all' | CategoryType;
 
 export default function Budget() {
   const wide = useWide();
+  useFirstVisitGuide('budget');
   const insets = useSafeAreaInsets();
   const s = useSummary();
   const [filter, setFilter] = useState<Filter>('all');
@@ -27,11 +30,15 @@ export default function Budget() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false}>
-      <Text style={styles.h1}>Budget</Text>
-      <View style={{ marginTop: 12 }}>
+      <View style={styles.headRow}>
+        <Text style={styles.h1}>Budget</Text>
+        <GuideButton id="budget" />
+      </View>
+      <View nativeID="g-budget-month" style={{ marginTop: 12 }}>
         <MonthSwitcher />
       </View>
 
+      <View nativeID="g-budget-summary">
       <Card style={{ marginTop: 16 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}>
           <View>
@@ -67,8 +74,9 @@ export default function Budget() {
           ))}
         </View>
       </Card>
+      </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 16, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
+      <ScrollView nativeID="g-budget-filters" horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 16, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
         <Chip label="All" active={filter === 'all'} onPress={() => setFilter('all')} />
         {typeOrder.map((k) => (
           <Chip key={k} label={`${typeMeta[k].emoji} ${typeMeta[k].label}`} active={filter === k} color={typeMeta[k].color} onPress={() => setFilter(k)} />
@@ -81,7 +89,7 @@ export default function Budget() {
             if (!lines.length) return null;
             const v = s.byType[k];
             return (
-              <View key={k} style={{ marginTop: 18 }}>
+              <View key={k} nativeID={`g-budget-group-${k}`} style={{ marginTop: 18 }}>
                 <View style={styles.groupHead}>
                   <Text style={styles.groupTitle}>
                     {typeMeta[k].emoji}  {typeMeta[k].plural}
@@ -92,7 +100,7 @@ export default function Budget() {
                 </View>
                 <Card style={{ paddingVertical: 4 }}>
                   {lines.map((l, i) => (
-                    <CatRow key={l.cat.id} l={l} first={i === 0} />
+                    <CatRow key={l.cat.id} l={l} first={i === 0} id={i === 0 ? `g-budget-row-${k}` : undefined} />
                   ))}
                 </Card>
               </View>
@@ -128,14 +136,14 @@ export default function Budget() {
         </Tap>
       )}
 
-      <Tap onPress={() => router.push({ pathname: '/category', params: filter !== 'all' ? { type: filter } : {} })} style={styles.add}>
+      <Tap nativeID="g-budget-add" onPress={() => router.push({ pathname: '/category', params: filter !== 'all' ? { type: filter } : {} })} style={styles.add}>
         <Text style={styles.addText}>＋  Add a category</Text>
       </Tap>
     </ScrollView>
   );
 }
 
-function CatRow({ l, first }: { l: CatLine; first: boolean }) {
+function CatRow({ l, first, id }: { l: CatLine; first: boolean; id?: string }) {
   const m = typeMeta[l.cat.type];
   const isIncome = l.cat.type === 'income';
   let right = '';
@@ -156,7 +164,7 @@ function CatRow({ l, first }: { l: CatLine; first: boolean }) {
   }
   const barColor = l.status === 'over' ? colors.bad : l.status === 'near' ? colors.warn : m.color;
   return (
-    <Tap onPress={() => router.push({ pathname: '/category', params: { id: l.cat.id } })} style={[styles.row, !first && styles.divider]}>
+    <Tap nativeID={id} onPress={() => router.push({ pathname: '/category', params: { id: l.cat.id } })} style={[styles.row, !first && styles.divider]}>
       <EmojiBadge emoji={l.cat.emoji} tint={m.tint} size={40} />
       <View style={{ flex: 1, marginLeft: 12 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 7 }}>
@@ -175,6 +183,7 @@ function CatRow({ l, first }: { l: CatLine; first: boolean }) {
 }
 
 const styles = StyleSheet.create({
+  headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   h1: { fontSize: 32, fontWeight: '800', color: colors.ink, letterSpacing: -0.8 },
   label: { fontSize: 13, color: colors.sub, fontWeight: '600' },
   big: { fontSize: 32, fontWeight: '800', color: colors.ink, letterSpacing: -1, marginTop: 2 },

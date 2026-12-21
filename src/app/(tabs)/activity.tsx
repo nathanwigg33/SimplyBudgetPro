@@ -1,3 +1,5 @@
+import { GuideButton } from '../../components/GuideButton';
+import { useFirstVisitGuide } from '../../lib/tour';
 import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -54,6 +56,7 @@ function DateStepper({ label, value, onChange }: { label: string; value: string;
 
 export default function Activity() {
   const wide = useWide();
+  useFirstVisitGuide('activity');
   const insets = useSafeAreaInsets();
   const txns = useStore((s) => s.txns);
   const categories = useStore((s) => s.categories);
@@ -150,9 +153,12 @@ export default function Activity() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 12 }}>
       <View style={{ paddingHorizontal: 20 }}>
-        <Text style={styles.h1}>Activity</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <Text style={styles.h1}>Activity</Text>
+          <GuideButton id="activity" />
+        </View>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-          <View style={styles.search}>
+          <View nativeID="g-act-search" style={styles.search}>
             <View style={{ width: 18, flexShrink: 0 }}>
               <Icon name="search" size={18} color={colors.faint} />
             </View>
@@ -171,13 +177,13 @@ export default function Activity() {
               </Tap>
             )}
           </View>
-          <Tap onPress={() => setOpen(true)} style={[styles.filterBtn, nOn > 0 && { backgroundColor: colors.brand }]} accessibilityLabel="Filters">
+          <Tap nativeID="g-act-filters" onPress={() => setOpen(true)} style={[styles.filterBtn, nOn > 0 && { backgroundColor: colors.brand }]} accessibilityLabel="Filters">
             <Text style={[styles.filterText, nOn > 0 && { color: textOn(colors.brand) }]}>Filters{nOn ? ` · ${nOn}` : ''}</Text>
           </Tap>
         </View>
 
         {effRange === 'month' && (
-          <View style={{ marginTop: 12 }}>
+          <View nativeID="g-act-month" style={{ marginTop: 12 }}>
             <MonthSwitcher />
           </View>
         )}
@@ -202,7 +208,7 @@ export default function Activity() {
         )}
 
         {/* What's showing, added up */}
-        <View style={styles.totals}>
+        <View nativeID="g-act-totals" style={styles.totals}>
           <Text style={styles.totalsTitle} numberOfLines={1}>
             {sum.nTx} transaction{sum.nTx === 1 ? '' : 's'}
             {sum.nMoves ? ` · ${sum.nMoves} transfer${sum.nMoves === 1 ? '' : 's'}` : ''}
@@ -256,6 +262,7 @@ export default function Activity() {
         )}
         renderItem={({ item, index, section }) => (
           <View
+            nativeID={section === sections[0] && index === 0 ? 'g-act-row' : undefined}
             style={[
               styles.item,
               index === 0 && styles.first,
