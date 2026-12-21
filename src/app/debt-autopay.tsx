@@ -1,4 +1,4 @@
-import { HScroll } from '../components/HScroll';
+import { DayField } from '../components/DatePick';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -14,7 +14,6 @@ import { refKey } from '../lib/transfers';
 import { MoneyRef } from '../lib/types';
 import { withPro } from '../components/ProLock';
 
-const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 
 /** Set up (or change) an automatic monthly payment for one debt. */
 function DebtAutopay() {
@@ -157,12 +156,9 @@ function DebtAutopay() {
           </>
         )}
 
-        <Text style={styles.label}>Day of the month</Text>
-        <HScroll style={{ marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
-          {DAYS.map((d) => (
-            <Chip key={d} label={d === 31 ? 'Last' : String(d)} active={day === d} onPress={() => setDay(d)} color={colors.ink} />
-          ))}
-        </HScroll>
+        <View style={{ marginTop: 18 }}>
+          <DayField label="Day of the month" day={day} onChange={(d) => d !== undefined && setDay(d)} />
+        </View>
 
         <Text style={styles.label}>When the day comes</Text>
         <View style={{ gap: 8 }}>

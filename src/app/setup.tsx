@@ -195,7 +195,7 @@ function Field({ label, value, onChange, placeholder, money: isMoney, suffix, fl
 }
 
 function DayPick({ label, day, onChange }: { label: string; day: number; onChange: (d: number) => void }) {
-  return <DayField label={label} day={day} onChange={onChange} />;
+  return <DayField label={label} day={day} onChange={(d) => d !== undefined && onChange(d)} />;
 }
 
 function Row({ children, onRemove, title }: { children: React.ReactNode; onRemove?: () => void; title?: string }) {

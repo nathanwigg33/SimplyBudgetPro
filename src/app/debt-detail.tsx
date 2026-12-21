@@ -40,7 +40,9 @@ function DebtDetail() {
   const linked = cats.find((c) => catDebtKeys(c).includes(d.key));
   const choices = cats.filter((c) => c.type !== 'income');
   const sharing = linked ? catDebtKeys(linked).filter((k) => k !== d.key).map((k) => debts.find((x) => x.key === k)?.name).filter(Boolean) : [];
-  const due = d.dueDay ? nextDue(d.dueDay) : undefined;
+  // No due date typed in but a monthly automatic payment is set up: that payment day is when it's paid.
+  const dueDay = d.dueDay ?? (autopay && !autopay.paused && autopay.freq === 'monthly' ? autopay.day : undefined);
+  const due = dueDay ? nextDue(dueDay) : undefined;
   const payments = [
     ...txns.filter((t) => t.paysDebt === d.key).map((t) => ({ id: t.id, date: t.date, amount: t.amount, principal: t.debtPrincipal ?? 0, how: t.desc })),
     ...transfers.filter((t) => refKey(t.to) === d.key).map((t) => ({ id: t.id, date: t.date, amount: t.amount, principal: t.amount, how: 'Payment' })),

@@ -1,4 +1,4 @@
-import { HScroll } from '../components/HScroll';
+import { DateField, DayField } from '../components/DatePick';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -12,7 +12,6 @@ import { colors, tc } from '../lib/theme';
 import { Freq } from '../lib/types';
 import { withPro } from '../components/ProLock';
 
-const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 const PER_MONTH: Record<Freq, number> = { monthly: 1, twiceMonthly: 2, biweekly: 26 / 12, weekly: 52 / 12, yearly: 1 / 12 };
 
 function addDays(iso: string, n: number) {
@@ -172,32 +171,17 @@ function Contributions() {
         </View>
         {(freq === 'monthly' || freq === 'twiceMonthly') && (
           <>
-            <Text style={styles.sublabel}>{freq === 'monthly' ? 'Payday' : 'First payday'}</Text>
-            <HScroll style={styles.strip}>
-              {DAYS.map((d) => (
-                <Chip key={d} label={d === 31 ? 'Last' : String(d)} active={day === d} onPress={() => setDay(d)} color={colors.ink} />
-              ))}
-            </HScroll>
-            {freq === 'twiceMonthly' && (
-              <>
-                <Text style={styles.sublabel}>Second payday</Text>
-                <HScroll style={styles.strip}>
-                  {DAYS.map((d) => (
-                    <Chip key={d} label={d === 31 ? 'Last' : String(d)} active={day2 === d} onPress={() => setDay2(d)} color={colors.ink} />
-                  ))}
-                </HScroll>
-              </>
-            )}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+              <DayField label={freq === 'monthly' ? 'Payday' : 'First payday'} day={day} onChange={(d) => d !== undefined && setDay(d)} />
+              {freq === 'twiceMonthly' ? <DayField label="Second payday" day={day2} onChange={(d) => d !== undefined && setDay2(d)} /> : null}
+            </View>
           </>
         )}
         {(freq === 'weekly' || freq === 'biweekly') && (
           <>
-            <Text style={styles.sublabel}>Next payday</Text>
-            <HScroll style={styles.strip}>
-              {Array.from({ length: freq === 'weekly' ? 7 : 14 }, (_, i) => addDays(today, i)).map((d) => (
-                <Chip key={d} label={d === today ? 'Today' : pretty(d)} active={anchor === d} onPress={() => setAnchor(d)} color={colors.ink} />
-              ))}
-            </HScroll>
+            <View style={{ marginTop: 12 }}>
+              <DateField label="Next payday" value={anchor} min={existing ? undefined : today} onChange={setAnchor} />
+            </View>
           </>
         )}
 

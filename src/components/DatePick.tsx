@@ -8,20 +8,38 @@ const ord = (n: number) => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2
 const pretty = (iso: string) => fromISO(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 const WEEK = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
-/** A field that opens a pop-up to pick a day of the month (1–30 or "Last day", stored as 31). */
-export function DayField({ label, day, onChange }: { label: string; day: number; onChange: (d: number) => void }) {
+/**
+ * A field that opens a pop-up to pick a day of the month (1–30 or "Last day", stored as 31).
+ * `max` 28 for things that must happen every month on a real date; `optional` adds "Not set".
+ */
+export function DayField({
+  label,
+  day,
+  onChange,
+  max = 31,
+  optional,
+  hint,
+}: {
+  label: string;
+  day: number | undefined;
+  onChange: (d: number | undefined) => void;
+  max?: 28 | 31;
+  optional?: boolean;
+  hint?: string;
+}) {
   const [open, setOpen] = useState(false);
+  const shown = day === undefined ? (optional ? 'Not set' : 'Pick a day') : day === 31 && max === 31 ? 'Last day' : `The ${ord(day)}`;
   return (
     <View style={{ flex: 1 }}>
       <Text style={styles.label}>{label}</Text>
-      <Tap onPress={() => setOpen(true)} style={styles.field} accessibilityLabel={`${label}: ${day === 31 ? 'last day' : ord(day)}`}>
-        <Text style={styles.fieldText}>{day === 31 ? 'Last day' : `The ${ord(day)}`}</Text>
+      <Tap onPress={() => setOpen(true)} style={styles.field} accessibilityLabel={`${label}: ${shown}`}>
+        <Text style={[styles.fieldText, day === undefined && { color: colors.faint }]}>{shown}</Text>
         <CalIcon />
       </Tap>
       <Sheet open={open} onClose={() => setOpen(false)} title={label}>
-        <Text style={styles.sub}>Which day of the month?</Text>
+        <Text style={styles.sub}>{hint ?? 'Which day of the month?'}</Text>
         <View style={styles.grid}>
-          {Array.from({ length: 30 }, (_, i) => i + 1).map((d) => (
+          {Array.from({ length: max === 28 ? 28 : 30 }, (_, i) => i + 1).map((d) => (
             <Tap key={d} onPress={() => (onChange(d), setOpen(false))} style={styles.cell}>
               <View style={[styles.dot, d === day && styles.dotOn]}>
                 <Text style={[styles.num, d === day && styles.numOn]}>{d}</Text>
@@ -29,9 +47,16 @@ export function DayField({ label, day, onChange }: { label: string; day: number;
             </Tap>
           ))}
         </View>
-        <Tap onPress={() => (onChange(31), setOpen(false))} style={[styles.last, day === 31 && { backgroundColor: colors.brand }]}>
-          <Text style={[styles.lastText, day === 31 && { color: '#fff' }]}>Last day of the month</Text>
-        </Tap>
+        {max === 31 ? (
+          <Tap onPress={() => (onChange(31), setOpen(false))} style={[styles.last, day === 31 && { backgroundColor: colors.brand }]}>
+            <Text style={[styles.lastText, day === 31 && { color: '#fff' }]}>Last day of the month</Text>
+          </Tap>
+        ) : null}
+        {optional && day !== undefined ? (
+          <Tap onPress={() => (onChange(undefined), setOpen(false))} style={styles.last}>
+            <Text style={[styles.lastText, { color: colors.sub }]}>Clear</Text>
+          </Tap>
+        ) : null}
       </Sheet>
     </View>
   );

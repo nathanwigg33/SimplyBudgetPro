@@ -1,3 +1,4 @@
+import { DayField } from '../components/DatePick';
 import { HScroll } from '../components/HScroll';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
@@ -10,7 +11,6 @@ import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
 import { withPro } from '../components/ProLock';
 
-const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 
 function num(s: string) {
   const n = parseFloat(s.replace(/[$,%]/g, ''));
@@ -30,7 +30,8 @@ function DebtEdit() {
   const [owed, setOwed] = useState<string | null>(null); // null until you type, so it shows the live balance
   const [apr, setApr] = useState(debt && !debt.aprEstimated ? String(debt.apr) : '');
   const [min, setMin] = useState(debt && !debt.minEstimated ? String(debt.min) : '');
-  const [due, setDue] = useState<number | undefined>(debt?.dueDay);
+  const autopay = useStore((s) => s.recurring.find((r) => r.payDebt === key && !r.paused && r.freq === 'monthly'));
+  const [due, setDue] = useState<number | undefined>(debt?.dueDay ?? autopay?.day);
   const [orig, setOrig] = useState(debt?.origAmount !== undefined ? String(debt.origAmount) : '');
   const [oYear, setOYear] = useState<number | undefined>(debt?.origDate ? Number(debt.origDate.slice(0, 4)) : undefined);
   const [oMonth, setOMonth] = useState<number | undefined>(debt?.origDate ? Number(debt.origDate.slice(5, 7)) - 1 : undefined);
@@ -121,12 +122,9 @@ function DebtEdit() {
           <Text style={[styles.help, { color: colors.bad }]}>This payment doesn’t cover the monthly interest, so the balance would keep growing.</Text>
         )}
 
-        <Text style={styles.label}>Due date (day of the month)</Text>
-        <HScroll style={{ marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
-          {DAYS.map((d) => (
-            <Chip key={d} label={d === 31 ? 'Last' : String(d)} active={due === d} onPress={() => setDue(due === d ? undefined : d)} color={colors.ink} />
-          ))}
-        </HScroll>
+        <View style={{ marginTop: 18 }}>
+          <DayField label="Due date (day of the month)" day={due} onChange={setDue} optional />
+        </View>
         <Text style={styles.help}>We’ll remind you on Home a few days before it’s due.</Text>
 
         <Button

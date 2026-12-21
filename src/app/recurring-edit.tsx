@@ -1,3 +1,4 @@
+import { DateField, DayField } from '../components/DatePick';
 import { HScroll } from '../components/HScroll';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
@@ -14,8 +15,6 @@ import { refKey } from '../lib/transfers';
 import { Freq, MoneyRef, SplitPart } from '../lib/types';
 import { withPro } from '../components/ProLock';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
 
 function num(s: string) {
   const n = parseFloat(s.replace(/[$,%]/g, ''));
@@ -26,7 +25,13 @@ function addDays(iso: string, n: number) {
   d.setDate(d.getDate() + n);
   return toISO(d);
 }
-const dayChip = (d: number) => (d === 31 ? 'Last' : String(d));
+/** The next time a yearly item happens on this month and day (this year if still ahead, else next year). */
+function yearlyNext(m: number, day: number, today: string) {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const y = new Date().getFullYear();
+  const at = (yr: number) => `${yr}-${pad(m + 1)}-${pad(Math.min(day, new Date(yr, m + 1, 0).getDate()))}`;
+  return at(y) >= today ? at(y) : at(y + 1);
+}
 const pretty = (iso: string) => fromISO(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 
 function RecurringEditor() {
@@ -87,12 +92,7 @@ function RecurringEditor() {
         ? existing.start
         : today
       : freq === 'yearly'
-        ? (() => {
-            const y = new Date().getFullYear();
-            const pad = (n: number) => String(n).padStart(2, '0');
-            const thisYear = `${y}-${pad(yMonth + 1)}-${pad(Math.min(yDay, new Date(y, yMonth + 1, 0).getDate()))}`;
-            return thisYear >= today ? thisYear : `${y + 1}-${pad(yMonth + 1)}-${pad(Math.min(yDay, new Date(y + 1, yMonth + 1, 0).getDate()))}`;
-          })()
+        ? yearlyNext(yMonth, yDay, today)
         : anchor;
 
   const draft = {
@@ -241,48 +241,33 @@ function RecurringEditor() {
 
         {(freq === 'monthly' || freq === 'twiceMonthly') && (
           <>
-            <Text style={styles.sublabel}>{freq === 'monthly' ? 'Day of the month' : 'First date'}</Text>
-            <HScroll style={styles.dayScroll}>
-              {DAYS.map((d) => (
-                <Chip key={d} label={dayChip(d)} active={day === d} onPress={() => setDay(d)} color={colors.ink} />
-              ))}
-            </HScroll>
-            {freq === 'twiceMonthly' && (
-              <>
-                <Text style={styles.sublabel}>Second date</Text>
-                <HScroll style={styles.dayScroll}>
-                  {DAYS.map((d) => (
-                    <Chip key={d} label={dayChip(d)} active={day2 === d} onPress={() => setDay2(d)} color={colors.ink} />
-                  ))}
-                </HScroll>
-              </>
-            )}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+              <DayField label={freq === 'monthly' ? 'Day of the month' : 'First date'} day={day} onChange={(d) => d !== undefined && setDay(d)} />
+              {freq === 'twiceMonthly' ? <DayField label="Second date" day={day2} onChange={(d) => d !== undefined && setDay2(d)} /> : null}
+            </View>
           </>
         )}
         {(freq === 'weekly' || freq === 'biweekly') && (
           <>
-            <Text style={styles.sublabel}>When’s the next one?</Text>
-            <HScroll style={styles.dayScroll}>
-              {Array.from({ length: freq === 'weekly' ? 7 : 14 }, (_, i) => addDays(today, i)).map((d) => (
-                <Chip key={d} label={d === today ? 'Today' : pretty(d)} active={anchor === d} onPress={() => setAnchor(d)} color={colors.ink} />
-              ))}
-            </HScroll>
+            <View style={{ marginTop: 12 }}>
+              <DateField label="When’s the next one?" value={anchor} min={existing ? undefined : today} onChange={setAnchor} />
+            </View>
           </>
         )}
         {freq === 'yearly' && (
           <>
-            <Text style={styles.sublabel}>Month</Text>
-            <HScroll style={styles.dayScroll}>
-              {MONTHS.map((m, i) => (
-                <Chip key={m} label={m} active={yMonth === i} onPress={() => setYMonth(i)} color={colors.ink} />
-              ))}
-            </HScroll>
-            <Text style={styles.sublabel}>Day</Text>
-            <HScroll style={styles.dayScroll}>
-              {DAYS.map((d) => (
-                <Chip key={d} label={String(d)} active={yDay === d} onPress={() => setYDay(d)} color={colors.ink} />
-              ))}
-            </HScroll>
+            <View style={{ marginTop: 12 }}>
+              <DateField
+                label="Next date"
+                value={yearlyNext(yMonth, yDay, today)}
+                min={today}
+                onChange={(iso) => {
+                  const d = fromISO(iso);
+                  setYMonth(d.getMonth());
+                  setYDay(d.getDate());
+                }}
+              />
+            </View>
           </>
         )}
 

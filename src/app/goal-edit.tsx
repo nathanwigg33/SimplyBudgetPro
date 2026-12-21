@@ -1,3 +1,4 @@
+import { DayField } from '../components/DatePick';
 import { HScroll } from '../components/HScroll';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
@@ -290,11 +291,9 @@ function GoalEdit() {
               <Chip label="Once a month" active={when === 'monthly'} onPress={() => setWhen('monthly')} color={colors.ink} />
             </View>
             {when === 'monthly' && (
-              <HScroll style={{ marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
-                {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
-                  <Chip key={d} label={ordinal(d)} active={day === d} onPress={() => setDay(d)} color={colors.ink} />
-                ))}
-              </HScroll>
+              <View style={{ marginTop: 10 }}>
+                <DayField label="Day of the month" day={day} onChange={(d) => d !== undefined && setDay(d)} max={28} />
+              </View>
             )}
             <Text style={styles.subLabel}>From</Text>
             <View style={styles.wrap}>
