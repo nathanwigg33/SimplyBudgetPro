@@ -101,6 +101,8 @@ export function mainIncome(s: Pick<S, 'categories'>): Category | undefined {
 // ---------- 3. Paycheck & bills ----------
 
 export interface PaycheckDraft {
+  key: string;
+  name: string; // e.g. "Paycheck", "Side job"; each gets its own income category
   on: boolean;
   amount: string; // per paycheck
   freq: Freq;
@@ -158,19 +160,46 @@ export function paySchedule(p: PaycheckDraft, today = toISO(new Date())) {
   return { freq: p.freq, day: weekly ? undefined : p.day, day2: p.freq === 'twiceMonthly' ? p.day2 : undefined, start: weekly ? p.next : today };
 }
 
-export function savePaycheckAndBills(pay: PaycheckDraft, bills: BillDraft[]) {
+/** Income category for a paycheck: one with the same name, else the main one if no paycheck uses it yet, else a new one. */
+function incomeCategoryFor(name: string): string {
+  const s = useStore.getState();
+  const same = s.categories.find((c) => c.type === 'income' && c.name.trim().toLowerCase() === name.toLowerCase());
+  if (same) return same.id;
+  const main = mainIncome(s);
+  const mainUsed = main && s.recurring.some((r) => r.direction === 'in' && !r.contribTo && r.categoryId === main.id);
+  if (main && !mainUsed) {
+    if (main.name !== name) s.saveCategory({ ...main, name });
+    return main.id;
+  }
+  const id = `c-${uid()}`;
+  s.saveCategory({ id, name, type: 'income', emoji: main ? '🧑‍💻' : '💼', budget: 0 });
+  return id;
+}
+
+/** Monthly income budget for a category = everything its regular paychecks add up to. */
+function syncIncomeBudget(categoryId: string) {
+  const s = useStore.getState();
+  const c = s.categories.find((x) => x.id === categoryId);
+  if (!c) return;
+  const total = s.recurring.filter((r) => r.direction === 'in' && !r.contribTo && !r.paused && r.categoryId === categoryId).reduce((a, r) => a + r.amount * PER_MONTH[r.freq], 0);
+  if (total > 0) s.saveCategory({ ...c, budget: Math.round(total) });
+}
+
+export function savePaycheckAndBills(pays: PaycheckDraft[], bills: BillDraft[]) {
   const s = useStore.getState();
   const today = toISO(new Date());
   let n = 0;
-  const amt = num(pay.amount);
-  if (pay.on && amt && amt > 0 && pay.to) {
-    const cat = mainIncome(s);
+  pays.forEach((pay, k) => {
+    const amt = num(pay.amount);
+    if (!pay.on || !amt || amt <= 0 || !pay.to) return;
+    const name = pay.name.trim() || (k === 0 ? 'Paycheck' : `Paycheck ${k + 1}`);
+    const categoryId = incomeCategoryFor(name);
     const sch = paySchedule(pay, today);
     // Monthly / twice a month: start tomorrow, so a payday that's today isn't logged twice
     // (the person may have already entered it). Weekly ones start on the date they chose.
-    s.saveRecurring({
-      desc: 'Paycheck',
-      categoryId: cat?.id ?? ensureStarter(s, 'paycheck'),
+    useStore.getState().saveRecurring({
+      desc: name,
+      categoryId,
       direction: 'in',
       amount: r2(amt),
       freq: sch.freq,
@@ -180,11 +209,10 @@ export function savePaycheckAndBills(pay: PaycheckDraft, bills: BillDraft[]) {
       auto: pay.auto,
       to: { type: 'account', id: pay.to },
     });
-    // Monthly income budget follows the paycheck.
-    const c = mainIncome(useStore.getState());
-    if (c) s.saveCategory({ ...c, budget: Math.round(paycheckMonthly(pay)) });
+    // Each income category's monthly budget follows its paychecks (so monthly income = all of them added up).
+    syncIncomeBudget(categoryId);
     n++;
-  }
+  });
   // Bills: also make sure each category's budget covers its bills.
   const perCat = new Map<string, number>();
   for (const b of bills) {

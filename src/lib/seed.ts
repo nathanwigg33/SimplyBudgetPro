@@ -1,8 +1,9 @@
 import { Account, Category, CategoryType } from './types';
 
 /**
- * Starter categories for a new user. `share` is the suggested slice of monthly
- * take-home pay, used to pre-fill budgets during setup (everyone can change them).
+ * Starter categories for a new user. Spending categories start at $0 so everyone types in their
+ * own amounts during setup; only the main income gets the take-home pay they entered.
+ * (`share` is a typical slice of take-home pay, kept for reference but no longer pre-filled.)
  */
 export const STARTER: { id: string; name: string; type: CategoryType; emoji: string; share: number; on: boolean }[] = [
   { id: 'paycheck', name: 'Paycheck', type: 'income', emoji: '💼', share: 1, on: true },
@@ -44,7 +45,7 @@ export function starterCategories(income: number, ids?: string[]): Category[] {
     name: c.name,
     type: c.type,
     emoji: c.emoji,
-    budget: income > 0 && c.share > 0 ? (c.type === 'income' ? Math.round(income) : Math.max(5, Math.round((income * c.share) / 5) * 5)) : 0,
+    budget: income > 0 && c.id === 'paycheck' ? Math.round(income) : 0,
   }));
 }
 

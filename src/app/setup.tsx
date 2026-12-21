@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { DateField, DayField } from '../components/DatePick';
 import { Icon } from '../components/Icon';
 import { Chip, Tap, tap } from '../components/ui';
 import { fromISO, money, toISO, uid } from '../lib/format';
@@ -192,20 +193,7 @@ function Field({ label, value, onChange, placeholder, money: isMoney, suffix, fl
 }
 
 function DayPick({ label, day, onChange }: { label: string; day: number; onChange: (d: number) => void }) {
-  return (
-    <View style={{ flex: 1 }}>
-      <Text style={styles.label}>{label}</Text>
-      <View style={styles.stepper}>
-        <Tap onPress={() => onChange(day <= 1 ? 31 : day - 1)} hitSlop={8} style={styles.stepBtn} accessibilityLabel={`${label} earlier`}>
-          <Text style={styles.stepArrow}>‹</Text>
-        </Tap>
-        <Text style={styles.stepText}>{day === 31 ? 'Last day' : ord(day)}</Text>
-        <Tap onPress={() => onChange(day >= 31 ? 1 : day + 1)} hitSlop={8} style={styles.stepBtn} accessibilityLabel={`${label} later`}>
-          <Text style={styles.stepArrow}>›</Text>
-        </Tap>
-      </View>
-    </View>
-  );
+  return <DayField label={label} day={day} onChange={onChange} />;
 }
 
 function Row({ children, onRemove, title }: { children: React.ReactNode; onRemove?: () => void; title?: string }) {
@@ -416,7 +404,11 @@ function BillsStep({ onNext }: { onNext: (saved: boolean) => void }) {
   const bank = defaultBank(s);
   const today = toISO(new Date());
   const hasPay = s.recurring.find((r) => r.direction === 'in' && !r.contribTo && !r.paused);
-  const [pay, setPay] = useState<PaycheckDraft>({ on: !hasPay, amount: '', freq: 'biweekly', day: 1, day2: 15, next: today, to: bank, auto: true });
+  const newPay = (name: string): PaycheckDraft => ({ key: key(), name, on: true, amount: '', freq: 'biweekly', day: 1, day2: 15, next: today, to: bank, auto: true });
+  // First time: one paycheck to fill in. Again from Settings: the ones already there are listed, add more with the button.
+  const [pays, setPays] = useState<PaycheckDraft[]>(() => (hasPay ? [] : [newPay('Paycheck')]));
+  const setP = (k: string, p: Partial<PaycheckDraft>) => setPays((r) => r.map((x) => (x.key === k ? { ...x, ...p } : x)));
+  const incomePays = s.recurring.filter((r) => r.direction === 'in' && !r.contribTo && !r.paused);
   const [bills, setBills] = useState<BillDraft[]>([]);
   const [openCat, setOpenCat] = useState<string | null>(null);
   const [note, setNote] = useState('');
@@ -424,9 +416,7 @@ function BillsStep({ onNext }: { onNext: (saved: boolean) => void }) {
   const existing = s.recurring.filter((r) => r.direction === 'out' && !r.goalId && !r.contribTo && !r.payDebt && !r.paused);
   const haveNames = new Set([...existing.map((r) => r.desc.toLowerCase()), ...bills.map((b) => b.name.toLowerCase())]);
   const billCats = s.categories.filter((c) => c.type === 'fixed' || c.type === 'variable' || c.type === 'giving');
-  const inc = mainIncome(s);
-  const suggestPer = inc?.budget ? Math.round(inc.budget / PER_MONTH[pay.freq]) : 0;
-
+  
   function addBill(name = '', emoji = '🧾', cat?: string) {
     const catId = cat ? (s.categories.some((c) => c.id === cat) ? cat : `starter:${cat}`) : (billCats.find((c) => c.type === 'fixed')?.id ?? billCats[0]?.id ?? '');
     setBills((b) => [...b, { key: key(), name, emoji, categoryId: catId, amount: '', day: 1, auto: true, from: bank }]);
@@ -435,7 +425,7 @@ function BillsStep({ onNext }: { onNext: (saved: boolean) => void }) {
 
   function save() {
     if (!bank) return setNote('Add a bank account first (step 1) so bills know where they’re paid from.');
-    const r = savePaycheckAndBills(pay, bills);
+    const r = savePaycheckAndBills(pays, bills);
     if (r.raised.length) setNote('');
     onNext(true);
   }
@@ -443,46 +433,56 @@ function BillsStep({ onNext }: { onNext: (saved: boolean) => void }) {
   return (
     <Frame step="bills" sub="Anything that repeats. Automatic ones log themselves on the day; ✋ ones ask you first. Loan and card payments come in the next step." onSave={save} onSkip={() => onNext(false)}>
       {!bank ? <Text style={[styles.hint, { color: colors.bad }]}>Add a bank account first (step 1) so paychecks and bills know which account to use.</Text> : null}
-      <H>💼 Paycheck</H>
-      {hasPay ? (
-        <Already lines={[`${hasPay.desc}: ${money(hasPay.amount, { cents: true })} ${FREQS.find((f) => f.k === hasPay.freq)?.label.toLowerCase() ?? ''}`]} />
-      ) : null}
-      <View style={styles.card}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={[styles.rowTitle, { flex: 1 }]}>{hasPay ? 'Add another paycheck' : 'I get a regular paycheck'}</Text>
-          <Switch value={pay.on} onValueChange={(v) => setPay({ ...pay, on: v })} trackColor={{ true: colors.brand, false: colors.line }} accessibilityLabel="I get a regular paycheck" />
-        </View>
-        {pay.on ? (
+      <H>💼 {incomePays.length + pays.length > 1 ? 'Paychecks' : 'Paycheck'}</H>
+      {incomePays.length ? <Already lines={incomePays.map((r) => `${r.desc}: ${money(r.amount, { cents: true })} ${FREQS.find((f) => f.k === r.freq)?.label.toLowerCase() ?? ''}`)} /> : null}
+      {pays.map((pay, idx) => {
+        const fields = (
           <>
-            <Pick label="How often?" value={pay.freq} options={FREQS} onChange={(f) => setPay({ ...pay, freq: f })} />
             <View style={gap}>
-              <Field label="Each paycheck" value={pay.amount} onChange={(v) => setPay({ ...pay, amount: v })} placeholder={suggestPer ? String(suggestPer) : '0'} money />
+              <Field label="Name" value={pay.name} onChange={(v) => setP(pay.key, { name: v })} placeholder="e.g. Main job" flex={1.3} />
+              <Field label="Each paycheck" value={pay.amount} onChange={(v) => setP(pay.key, { amount: v })} placeholder="0" money />
             </View>
+            <Pick label="How often?" value={pay.freq} options={FREQS} onChange={(f) => setP(pay.key, { freq: f })} />
             {pay.freq === 'weekly' || pay.freq === 'biweekly' ? (
-              <View style={{ marginTop: 10 }}>
-                <Text style={styles.label}>Next payday</Text>
-                <View style={styles.stepper}>
-                  <Tap onPress={() => pay.next > today && setPay({ ...pay, next: plusDays(pay.next, -1) })} hitSlop={8} style={styles.stepBtn}>
-                    <Text style={styles.stepArrow}>‹</Text>
-                  </Tap>
-                  <Text style={styles.stepText}>{pay.next === today ? 'Today' : pretty(pay.next)}</Text>
-                  <Tap onPress={() => setPay({ ...pay, next: plusDays(pay.next, 1) })} hitSlop={8} style={styles.stepBtn}>
-                    <Text style={styles.stepArrow}>›</Text>
-                  </Tap>
-                </View>
+              <View style={gap}>
+                <DateField label="Next payday" value={pay.next} min={today} onChange={(d) => setP(pay.key, { next: d })} />
               </View>
             ) : (
               <View style={gap}>
-                <DayPick label="Payday" day={pay.day} onChange={(d) => setPay({ ...pay, day: d })} />
-                {pay.freq === 'twiceMonthly' ? <DayPick label="Second payday" day={pay.day2} onChange={(d) => setPay({ ...pay, day2: d })} /> : null}
+                <DayPick label="Payday" day={pay.day} onChange={(d) => setP(pay.key, { day: d })} />
+                {pay.freq === 'twiceMonthly' ? <DayPick label="Second payday" day={pay.day2} onChange={(d) => setP(pay.key, { day2: d })} /> : null}
               </View>
             )}
-            {banks.length > 1 ? <Pick label="Goes into" value={pay.to} options={banks} onChange={(k2) => setPay({ ...pay, to: k2 })} /> : null}
-            <Pick value={pay.auto ? 'a' : 'm'} options={[{ k: 'a', label: '⚡ Log it automatically' }, { k: 'm', label: '✋ Ask me each time' }]} onChange={(k2) => setPay({ ...pay, auto: k2 === 'a' })} />
-            {num(pay.amount) ? <Text style={styles.hint}>About {money(paycheckMonthly(pay))} a month. Your monthly income will be set to this.</Text> : null}
+            {banks.length > 1 ? <Pick label="Goes into" value={pay.to} options={banks} onChange={(k2) => setP(pay.key, { to: k2 })} /> : null}
+            <Pick value={pay.auto ? 'a' : 'm'} options={[{ k: 'a', label: '⚡ Log it automatically' }, { k: 'm', label: '✋ Ask me each time' }]} onChange={(k2) => setP(pay.key, { auto: k2 === 'a' })} />
+            {num(pay.amount) ? <Text style={styles.hint}>About {money(paycheckMonthly(pay))} a month.</Text> : null}
           </>
-        ) : null}
-      </View>
+        );
+        // The very first paycheck has an on/off switch (some people don't get a regular one); extra ones can be removed.
+        if (idx === 0 && !incomePays.length) {
+          return (
+            <View key={pay.key} style={styles.card}>
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Text style={[styles.rowTitle, { flex: 1 }]}>I get a regular paycheck</Text>
+                <Switch value={pay.on} onValueChange={(v) => setP(pay.key, { on: v })} trackColor={{ true: colors.brand, false: colors.line }} accessibilityLabel="I get a regular paycheck" />
+              </View>
+              {pay.on ? fields : null}
+            </View>
+          );
+        }
+        return (
+          <Row key={pay.key} title={`💼 ${pay.name.trim() || 'Another paycheck'}`} onRemove={() => setPays((x) => x.filter((y) => y.key !== pay.key))}>
+            {fields}
+          </Row>
+        );
+      })}
+      {incomePays.length || pays[0]?.on ? <AddBtn label={incomePays.length || pays.length ? 'Add another paycheck' : 'Add a paycheck'} onPress={() => setPays((p) => [...p, newPay(p.length || incomePays.length ? '' : 'Paycheck')])} /> : null}
+      {(() => {
+        const listed = pays.filter((p) => p.on && num(p.amount));
+        if (listed.length + incomePays.length < 2) return null;
+        const total = listed.reduce((a, p) => a + paycheckMonthly(p), 0) + incomePays.reduce((a, r) => a + r.amount * PER_MONTH[r.freq], 0);
+        return <Text style={[styles.hint, { fontWeight: '700', color: colors.ink }]}>All paychecks together: about {money(total)} a month. That becomes your monthly income.</Text>;
+      })()}
 
       <H>🧾 Bills & autopays</H>
       <Already lines={existing.map((r) => `${r.desc}: ${money(r.amount, { cents: true })}${r.day ? ` on the ${ord(r.day)}` : ''}`)} />

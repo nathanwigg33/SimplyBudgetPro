@@ -1,14 +1,13 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { confirmAction, Tap, tap } from '../components/ui';
 import { APP_NAME } from '../lib/brand';
 import { parseBackup, pickBackupFile, readClipboard } from '../lib/backup';
-import { money } from '../lib/format';
-import { STARTER, starterCategories } from '../lib/seed';
+import { STARTER } from '../lib/seed';
 import { useStore } from '../lib/store';
 import { colors, tc, typeMeta, typeOrder } from '../lib/theme';
 
@@ -25,8 +24,6 @@ export default function Welcome() {
   const [msg, setMsg] = useState('');
 
   const incomeNum = parseFloat(income.replace(/[$,]/g, '')) || 0;
-  const preview = useMemo(() => starterCategories(incomeNum, picked), [incomeNum, picked]);
-  const planned = preview.filter((c) => c.type !== 'income').reduce((a, c) => a + c.budget, 0);
 
   function finish() {
     tap('success');
@@ -137,7 +134,7 @@ export default function Welcome() {
         {step === 'income' && (
           <>
             <Text style={styles.q}>About how much do you take home each month?</Text>
-            <Text style={styles.qs}>Your pay after taxes. We’ll use it to suggest a starting budget — you can change everything later.</Text>
+            <Text style={styles.qs}>Your pay after taxes. Next you’ll pick your categories and give each one your own amount.</Text>
             <View style={[styles.bigInput, { flexDirection: 'row', alignItems: 'center' }]}>
               <Text style={{ fontSize: 28, fontWeight: '800', color: colors.sub }}>$</Text>
               <TextInput
@@ -157,9 +154,7 @@ export default function Welcome() {
           <>
             <Text style={styles.q}>What do you spend on?</Text>
             <Text style={styles.qs}>
-              {incomeNum > 0
-                ? `Tap to add or remove. We planned ${money(planned)} of your ${money(incomeNum)} — you can fine-tune any amount later.`
-                : 'Tap to add or remove. You can set amounts later on the Budget tab.'}
+              Tap to add or remove. You’ll set how much goes to each one in a minute.
             </Text>
             {typeOrder
               .filter((t) => t !== 'income')
@@ -172,7 +167,6 @@ export default function Welcome() {
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
                       {list.map((c) => {
                         const on = picked.includes(c.id);
-                        const b = preview.find((p) => p.id === c.id)?.budget;
                         return (
                           <Tap
                             key={c.id}
@@ -181,7 +175,6 @@ export default function Welcome() {
                           >
                             <Text style={{ fontSize: 16 }}>{c.emoji}</Text>
                             <Text style={[styles.catChipText, !on && { color: colors.faint }]}>{c.name}</Text>
-                            {on && b ? <Text style={[styles.catAmt, { color: typeMeta[t].color }]}>{money(b)}</Text> : null}
                           </Tap>
                         );
                       })}
