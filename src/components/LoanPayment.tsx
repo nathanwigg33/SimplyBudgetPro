@@ -1,5 +1,6 @@
+import { HScroll } from './HScroll';
 import React, { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { catDebtKeys } from '../lib/debt';
 import { groupMeta } from '../lib/networth';
 import { useStore } from '../lib/store';
@@ -82,11 +83,11 @@ export function LoanPaymentFields(p: {
       )}
 
       <Text style={styles.label}>Day it comes out</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
+      <HScroll style={{ marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
         {DAYS.map((d) => (
           <Chip key={d} label={d === 31 ? 'Last' : String(d)} active={p.day === d} onPress={() => p.setDay(d)} color={colors.ink} />
         ))}
-      </ScrollView>
+      </HScroll>
 
       <Text style={styles.label}>Counts in this budget</Text>
       <View style={styles.wrap}>

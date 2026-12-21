@@ -1,3 +1,4 @@
+import { HScroll } from '../components/HScroll';
 import { GuideButton } from '../components/GuideButton';
 import { useFirstVisitGuide } from '../lib/tour';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -211,7 +212,7 @@ export default function AddTxn() {
         </View>
 
         <Text style={styles.label}>Category</Text>
-        <ScrollView nativeID="g-add-cat" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
+        <HScroll nativeID="g-add-cat" contentContainerStyle={{ paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
           {orderedCats.map((c) => {
             const on = c.id === catId;
             const m = typeMeta[c.type];
@@ -231,7 +232,7 @@ export default function AddTxn() {
               </Tap>
             );
           })}
-        </ScrollView>
+        </HScroll>
         {debtChoices.length === 1 && <Text style={styles.linkNote}>🔗 Pays down {debtName(debtChoices[0])} (after this month’s interest)</Text>}
         {debtChoices.length > 1 && (
           <>
@@ -252,11 +253,11 @@ export default function AddTxn() {
         )}
 
         <Text style={styles.label}>Paid with</Text>
-        <ScrollView nativeID="g-add-acct" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
+        <HScroll nativeID="g-add-acct" contentContainerStyle={{ paddingHorizontal: 20 }} keyboardShouldPersistTaps="handled">
           {accts.map((a) => (
             <Chip key={a.id} label={a.name} active={a.id === acctId} onPress={() => setAcctId(a.id)} color={colors.ink} />
           ))}
-        </ScrollView>
+        </HScroll>
 
         <Text style={styles.label}>When</Text>
         <View nativeID="g-add-when" style={[styles.pad20, { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }]}>

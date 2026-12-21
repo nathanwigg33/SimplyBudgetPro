@@ -1,3 +1,4 @@
+import { HScroll } from '../components/HScroll';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -221,19 +222,19 @@ function RecurringEditor() {
         {(freq === 'monthly' || freq === 'twiceMonthly') && (
           <>
             <Text style={styles.sublabel}>{freq === 'monthly' ? 'Day of the month' : 'First date'}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dayScroll}>
+            <HScroll style={styles.dayScroll}>
               {DAYS.map((d) => (
                 <Chip key={d} label={dayChip(d)} active={day === d} onPress={() => setDay(d)} color={colors.ink} />
               ))}
-            </ScrollView>
+            </HScroll>
             {freq === 'twiceMonthly' && (
               <>
                 <Text style={styles.sublabel}>Second date</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dayScroll}>
+                <HScroll style={styles.dayScroll}>
                   {DAYS.map((d) => (
                     <Chip key={d} label={dayChip(d)} active={day2 === d} onPress={() => setDay2(d)} color={colors.ink} />
                   ))}
-                </ScrollView>
+                </HScroll>
               </>
             )}
           </>
@@ -241,27 +242,27 @@ function RecurringEditor() {
         {(freq === 'weekly' || freq === 'biweekly') && (
           <>
             <Text style={styles.sublabel}>When’s the next one?</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dayScroll}>
+            <HScroll style={styles.dayScroll}>
               {Array.from({ length: freq === 'weekly' ? 7 : 14 }, (_, i) => addDays(today, i)).map((d) => (
                 <Chip key={d} label={d === today ? 'Today' : pretty(d)} active={anchor === d} onPress={() => setAnchor(d)} color={colors.ink} />
               ))}
-            </ScrollView>
+            </HScroll>
           </>
         )}
         {freq === 'yearly' && (
           <>
             <Text style={styles.sublabel}>Month</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dayScroll}>
+            <HScroll style={styles.dayScroll}>
               {MONTHS.map((m, i) => (
                 <Chip key={m} label={m} active={yMonth === i} onPress={() => setYMonth(i)} color={colors.ink} />
               ))}
-            </ScrollView>
+            </HScroll>
             <Text style={styles.sublabel}>Day</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.dayScroll}>
+            <HScroll style={styles.dayScroll}>
               {DAYS.map((d) => (
                 <Chip key={d} label={String(d)} active={yDay === d} onPress={() => setYDay(d)} color={colors.ink} />
               ))}
-            </ScrollView>
+            </HScroll>
           </>
         )}
 
@@ -289,7 +290,7 @@ function RecurringEditor() {
           <View style={styles.splitBox}>
             {parts.map((p, i) => (
               <View key={i} style={[styles.part, i > 0 && styles.divider]}>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                <HScroll>
                   {places.map((pl) => (
                     <Chip
                       key={refKey(pl.ref)}
@@ -299,7 +300,7 @@ function RecurringEditor() {
                       color={colors.ink}
                     />
                   ))}
-                </ScrollView>
+                </HScroll>
                 <View style={styles.partRow}>
                   <View style={styles.modeSeg}>
                     {(['percent', 'fixed', 'rest'] as const).map((m) => (

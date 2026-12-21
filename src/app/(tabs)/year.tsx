@@ -1,3 +1,4 @@
+import { HScroll } from '../../components/HScroll';
 import { GuideButton } from '../../components/GuideButton';
 import { useFirstVisitGuide } from '../../lib/tour';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -516,7 +517,7 @@ function YearTab() {
                       </Text>
                     ))}
                   </View>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentOffset={{ x: Math.max(0, (picked - 3) * 74), y: 0 }}>
+                  <HScroll contentOffset={{ x: Math.max(0, (picked - 3) * 74), y: 0 }}>
                     <View>
                       <View style={{ flexDirection: 'row' }}>
                         {MONTH_SHORT.map((m, i) => (
@@ -537,7 +538,7 @@ function YearTab() {
                         </View>
                       ))}
                     </View>
-                  </ScrollView>
+                  </HScroll>
                 </View>
               </Section>
             )}

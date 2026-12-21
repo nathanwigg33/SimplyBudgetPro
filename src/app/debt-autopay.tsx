@@ -1,3 +1,4 @@
+import { HScroll } from '../components/HScroll';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -157,11 +158,11 @@ function DebtAutopay() {
         )}
 
         <Text style={styles.label}>Day of the month</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
+        <HScroll style={{ marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
           {DAYS.map((d) => (
             <Chip key={d} label={d === 31 ? 'Last' : String(d)} active={day === d} onPress={() => setDay(d)} color={colors.ink} />
           ))}
-        </ScrollView>
+        </HScroll>
 
         <Text style={styles.label}>When the day comes</Text>
         <View style={{ gap: 8 }}>

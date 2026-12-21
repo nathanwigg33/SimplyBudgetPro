@@ -1,3 +1,4 @@
+import { HScroll } from '../components/HScroll';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -172,19 +173,19 @@ function Contributions() {
         {(freq === 'monthly' || freq === 'twiceMonthly') && (
           <>
             <Text style={styles.sublabel}>{freq === 'monthly' ? 'Payday' : 'First payday'}</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip}>
+            <HScroll style={styles.strip}>
               {DAYS.map((d) => (
                 <Chip key={d} label={d === 31 ? 'Last' : String(d)} active={day === d} onPress={() => setDay(d)} color={colors.ink} />
               ))}
-            </ScrollView>
+            </HScroll>
             {freq === 'twiceMonthly' && (
               <>
                 <Text style={styles.sublabel}>Second payday</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip}>
+                <HScroll style={styles.strip}>
                   {DAYS.map((d) => (
                     <Chip key={d} label={d === 31 ? 'Last' : String(d)} active={day2 === d} onPress={() => setDay2(d)} color={colors.ink} />
                   ))}
-                </ScrollView>
+                </HScroll>
               </>
             )}
           </>
@@ -192,11 +193,11 @@ function Contributions() {
         {(freq === 'weekly' || freq === 'biweekly') && (
           <>
             <Text style={styles.sublabel}>Next payday</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip}>
+            <HScroll style={styles.strip}>
               {Array.from({ length: freq === 'weekly' ? 7 : 14 }, (_, i) => addDays(today, i)).map((d) => (
                 <Chip key={d} label={d === today ? 'Today' : pretty(d)} active={anchor === d} onPress={() => setAnchor(d)} color={colors.ink} />
               ))}
-            </ScrollView>
+            </HScroll>
           </>
         )}
 

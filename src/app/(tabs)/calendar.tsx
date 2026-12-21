@@ -1,3 +1,4 @@
+import { HScroll } from '../../components/HScroll';
 import { GuideButton } from '../../components/GuideButton';
 import { useFirstVisitGuide } from '../../lib/tour';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -206,11 +207,11 @@ function CalendarTab() {
             </Tap>
           ))}
         </View>
-        <ScrollView nativeID="g-cal-filters" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }} style={{ marginTop: 10 }}>
+        <HScroll nativeID="g-cal-filters" contentContainerStyle={{ gap: 8, paddingVertical: 2 }} style={{ marginTop: 10 }}>
           {FILTERS.map((f) => (
             <Chip key={f.k} label={f.label} active={filter === f.k} onPress={() => setFilter(f.k)} />
           ))}
-        </ScrollView>
+        </HScroll>
 
         {view === 'month' ? (
           <>

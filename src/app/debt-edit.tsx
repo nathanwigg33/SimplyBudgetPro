@@ -1,3 +1,4 @@
+import { HScroll } from '../components/HScroll';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -85,16 +86,16 @@ function DebtEdit() {
           style={styles.input}
         />
         <Text style={styles.sublabel}>When did it start?</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip}>
+        <HScroll style={styles.strip}>
           {MONTHS.map((mo, i) => (
             <Chip key={mo} label={mo} active={oMonth === i} onPress={() => setOMonth(oMonth === i ? undefined : i)} color={colors.ink} />
           ))}
-        </ScrollView>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={[styles.strip, { marginTop: 6 }]}>
+        </HScroll>
+        <HScroll style={[styles.strip, { marginTop: 6 }]}>
           {years.map((y) => (
             <Chip key={y} label={String(y)} active={oYear === y} onPress={() => setOYear(oYear === y ? undefined : y)} color={colors.ink} />
           ))}
-        </ScrollView>
+        </HScroll>
         {origPaid !== undefined && (
           <Text style={[styles.help, { color: colors.good, fontWeight: '700' }]}>
             You’ve paid off {money(origPaid)} of {money(o!)} ({Math.round((origPaid / o!) * 100)}%){oYear ? ` since ${oMonth !== undefined ? `${MONTHS[oMonth]} ` : ''}${oYear}` : ''}. Nice work!
@@ -121,11 +122,11 @@ function DebtEdit() {
         )}
 
         <Text style={styles.label}>Due date (day of the month)</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
+        <HScroll style={{ marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
           {DAYS.map((d) => (
             <Chip key={d} label={d === 31 ? 'Last' : String(d)} active={due === d} onPress={() => setDue(due === d ? undefined : d)} color={colors.ink} />
           ))}
-        </ScrollView>
+        </HScroll>
         <Text style={styles.help}>We’ll remind you on Home a few days before it’s due.</Text>
 
         <Button

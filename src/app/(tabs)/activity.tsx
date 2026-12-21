@@ -1,3 +1,4 @@
+import { HScroll } from '../../components/HScroll';
 import { GuideButton } from '../../components/GuideButton';
 import { useFirstVisitGuide } from '../../lib/tour';
 import React, { useMemo, useState } from 'react';
@@ -189,7 +190,7 @@ export default function Activity() {
         )}
 
         {(pills.length > 0 || (what && !rangeTouched)) && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, flexGrow: 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
+          <HScroll style={{ marginTop: 10, flexGrow: 0 }} contentContainerStyle={{ gap: 8, alignItems: 'center' }}>
             {what && !rangeTouched && range === 'month' && <Text style={styles.hint}>Searching all time</Text>}
             {pills.map((p) => (
               <Tap key={p.key} onPress={p.off} style={styles.pill} accessibilityLabel={`Remove filter ${p.label}`}>
@@ -204,7 +205,7 @@ export default function Activity() {
                 <Text style={styles.clear}>Clear all</Text>
               </Tap>
             )}
-          </ScrollView>
+          </HScroll>
         )}
 
         {/* What's showing, added up */}

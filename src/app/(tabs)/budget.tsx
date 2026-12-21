@@ -1,3 +1,4 @@
+import { HScroll } from '../../components/HScroll';
 import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -76,12 +77,12 @@ export default function Budget() {
       </Card>
       </View>
 
-      <ScrollView nativeID="g-budget-filters" horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 16, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
+      <HScroll nativeID="g-budget-filters" style={{ marginTop: 16, marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
         <Chip label="All" active={filter === 'all'} onPress={() => setFilter('all')} />
         {typeOrder.map((k) => (
           <Chip key={k} label={`${typeMeta[k].emoji} ${typeMeta[k].label}`} active={filter === k} color={typeMeta[k].color} onPress={() => setFilter(k)} />
         ))}
-      </ScrollView>
+      </HScroll>
 
       {(() => {
         const renderGroup = (k: (typeof groups)[number]) => {

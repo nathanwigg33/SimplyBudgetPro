@@ -1,3 +1,4 @@
+import { HScroll } from '../components/HScroll';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -161,13 +162,13 @@ function GoalEdit() {
           </View>
           <TextInput value={name} onChangeText={setName} placeholder="e.g. Emergency fund" placeholderTextColor={colors.faint} style={[styles.input, { flex: 1 }]} accessibilityLabel="Goal name" />
         </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
+        <HScroll style={{ marginTop: 12, marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
           {GOAL_EMOJI.map((e) => (
             <Tap key={e} onPress={() => setEmoji(e)} style={[styles.emojiPick, emoji === e && { borderColor: tc(color) }]} accessibilityLabel={`Emoji ${e}`}>
               <Text style={{ fontSize: 22 }}>{e}</Text>
             </Tap>
           ))}
-        </ScrollView>
+        </HScroll>
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
           {GOAL_COLORS.map((c) => (
             <Tap key={c} onPress={() => setColor(c)} style={[styles.swatch, { backgroundColor: tc(c) }, color === c && styles.swatchOn]} accessibilityLabel={`Color ${c}`} />
@@ -289,11 +290,11 @@ function GoalEdit() {
               <Chip label="Once a month" active={when === 'monthly'} onPress={() => setWhen('monthly')} color={colors.ink} />
             </View>
             {when === 'monthly' && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
+              <HScroll style={{ marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
                 {Array.from({ length: 28 }, (_, i) => i + 1).map((d) => (
                   <Chip key={d} label={ordinal(d)} active={day === d} onPress={() => setDay(d)} color={colors.ink} />
                 ))}
-              </ScrollView>
+              </HScroll>
             )}
             <Text style={styles.subLabel}>From</Text>
             <View style={styles.wrap}>

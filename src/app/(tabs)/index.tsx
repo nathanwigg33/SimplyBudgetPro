@@ -1,3 +1,4 @@
+import { HScroll } from '../../components/HScroll';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import React, { useEffect } from 'react';
@@ -187,7 +188,7 @@ export default function Home() {
     <>
       {/* By type */}
       <SectionTitle>Where it's going</SectionTitle>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
+      <HScroll style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20 }}>
         {typeOrder
           .filter((k) => k !== 'income' && (s.byType[k].budget > 0 || s.byType[k].actual > 0))
           .map((k) => {
@@ -206,7 +207,7 @@ export default function Home() {
               </Tap>
             );
           })}
-      </ScrollView>
+      </HScroll>
     </>
   );
   const topBlock = (
