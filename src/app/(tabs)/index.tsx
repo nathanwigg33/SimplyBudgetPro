@@ -184,7 +184,9 @@ export default function Home() {
       )}
     </>
   );
-  const typeBlock = (
+  // Nothing budgeted or spent yet (a brand-new budget): leave the section out instead of an empty heading.
+  const anyType = typeOrder.some((k) => k !== 'income' && (s.byType[k].budget > 0 || s.byType[k].actual > 0));
+  const typeBlock = !anyType ? null : (
     <>
       {/* By type */}
       <SectionTitle>Where it's going</SectionTitle>

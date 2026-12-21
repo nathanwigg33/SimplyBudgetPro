@@ -1,6 +1,6 @@
 import { HScroll } from '../components/HScroll';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Icon } from '../components/Icon';
 import { Button, Chip, confirmAction, Tap, tap } from '../components/ui';
@@ -72,6 +72,10 @@ function RecurringEditor() {
     return [...fromAccounts, ...fromItems];
   }, [accounts, items, direction]);
   const toRef = places.find((p) => refKey(p.ref) === toKey)?.ref;
+  // Only one account it could be: pick it for them.
+  useEffect(() => {
+    if (!toRef && places.length === 1) setToKey(refKey(places[0].ref));
+  }, [places, toRef]);
 
   const catChoices = cats.filter((c) => (direction === 'in' ? c.type === 'income' : c.type !== 'income'));
   const amount = num(amt);
@@ -119,6 +123,22 @@ function RecurringEditor() {
   };
   const loans = loanKeys.filter((k) => loanName(k)).map((k) => ({ key: k, name: loanName(k)!, has: list.some((r) => r.payDebt === k) }));
   const ok = loans.length === 0 && !!desc.trim() && !!amount && amount > 0 && !!catId && (splitting ? parts.length > 0 && !splitErr : !!toRef);
+  // What's still missing, so a greyed-out button explains itself.
+  const missing = !desc.trim()
+    ? 'a name'
+    : !amount || amount <= 0
+      ? 'an amount'
+      : !catId
+        ? 'a budget category'
+        : splitting
+          ? parts.length === 0 || splitErr
+            ? 'how it’s split'
+            : null
+          : !toRef
+            ? direction === 'out'
+              ? 'which account pays it'
+              : 'which account it goes into'
+            : null;
 
   function setDir(d: 'in' | 'out') {
     setDirection(d);
@@ -363,6 +383,7 @@ function RecurringEditor() {
         )}
 
         <Button label={existing ? 'Save' : 'Add recurring'} onPress={onSave} style={{ marginTop: 24, opacity: ok ? 1 : 0.4 }} />
+        {!ok && missing && loans.length === 0 ? <Text style={styles.missing}>Still needed: {missing}.</Text> : null}
         {existing && (
           <>
             <Button
@@ -394,6 +415,7 @@ function RecurringEditor() {
 }
 
 const styles = StyleSheet.create({
+  missing: { textAlign: 'center', color: colors.sub, fontSize: 13.5, marginTop: 10 },
   loanNote: { backgroundColor: colors.track, borderRadius: 16, padding: 14, marginTop: 14, gap: 8 },
   loanTitle: { fontSize: 15, fontWeight: '800', color: colors.ink },
   loanText: { fontSize: 13, color: colors.sub, lineHeight: 18 },

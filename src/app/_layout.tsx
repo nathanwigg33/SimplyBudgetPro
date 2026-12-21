@@ -1,3 +1,4 @@
+import { endTour, useTour } from '../lib/tour';
 import { Tour } from '../components/Tour';
 import { listenForInstall } from '../lib/install';
 import { router, Stack } from 'expo-router';
@@ -22,7 +23,27 @@ const TAB_PATHS = new Set(DESTINATIONS.map((d) => d.path));
 const MODALS = new Set(['add', 'category', 'account', 'asset', 'security', 'transfer', 'recurring', 'recurring-edit', 'recurring-confirm', 'debt-edit', 'debt-detail', 'debt-plan', 'debt-autopay', 'contrib', 'more', 'goal', 'goal-edit', 'goal-move', 'notifications', 'alerts', 'plans', 'install']);
 
 /** Computer: a pop-up screen as a window over the dimmed page (click outside to close). */
+// Open pop-up windows, newest last: Esc closes only the top one.
+const windows: number[] = [];
+let nextWindow = 1;
+
 function CenteredWindow({ children }: { children: React.ReactNode }) {
+  useEffect(() => {
+    const id = nextWindow++;
+    windows.push(id);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || windows[windows.length - 1] !== id || e.defaultPrevented) return;
+      if (useTour.getState().open) return endTour(); // Esc closes a guide first
+      e.preventDefault();
+      if (router.canGoBack()) router.back();
+      else router.replace('/');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      windows.splice(windows.indexOf(id), 1);
+    };
+  }, []);
   return (
     <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(15, 14, 40, 0.45)' }}>
       <Pressable style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }} onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} accessibilityLabel="Close" />
@@ -132,7 +153,16 @@ export default function RootLayout() {
           screenLayout={
             wide
               ? ({ children, route }: { children: React.ReactNode; route: { name: string } }) =>
-                  MODALS.has(route.name) ? <CenteredWindow>{children}</CenteredWindow> : (children as React.ReactElement)
+                  MODALS.has(route.name) ? (
+                    <CenteredWindow>{children}</CenteredWindow>
+                  ) : route.name === 'welcome' || route.name === 'setup' ? (
+                    // Sign-up steps: a phone-width column in the middle, not stretched across the screen.
+                    <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center' }}>
+                      <View style={{ flex: 1, width: '100%', maxWidth: 620, boxShadow: '0px 0px 40px rgba(20,20,60,0.08)' } as any}>{children}</View>
+                    </View>
+                  ) : (
+                    (children as React.ReactElement)
+                  )
               : undefined
           }
         >

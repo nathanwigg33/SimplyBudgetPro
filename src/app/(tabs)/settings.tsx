@@ -11,7 +11,7 @@ import { APP_NAME, LEGAL, openLink } from '../../lib/brand';
 import { isInstalled } from '../../lib/install';
 import { startTour } from '../../lib/tour';
 import { money } from '../../lib/format';
-import { itemValue, retirementKinds } from '../../lib/networth';
+import { accountBalance, accountIsDebt, itemValue, retirementKinds } from '../../lib/networth';
 import { useStore } from '../../lib/store';
 import { signOut, useAuth, useSync } from '../../lib/sync';
 import { applyScheme } from '../../lib/scheme';
@@ -164,6 +164,9 @@ export default function Settings() {
         {accounts.map((a, i) => {
           const k = accountKinds.find((x) => x.k === a.kind);
           const spent = spendByAcct.get(a.id) ?? 0;
+          // The number on the right is the balance (what a card owes), like everywhere else; spending goes underneath.
+          const hasBal = typeof a.balance === 'number';
+          const bal = hasBal ? accountBalance(a, allTxns, transfers) : 0;
           return (
             <Tap key={a.id} onPress={() => router.push({ pathname: '/account', params: { id: a.id } })} style={[styles.row, i > 0 && styles.divider]}>
               <Text style={{ fontSize: 22, width: 34 }}>{k?.emoji}</Text>
@@ -171,10 +174,11 @@ export default function Settings() {
                 <Text style={styles.rowTitle}>{a.name}</Text>
                 <Text style={styles.rowSub}>
                   {k?.label}
-                  {a.limit ? ` · ${Math.round((spent / a.limit) * 100)}% of ${money(a.limit)} limit this month` : ''}
+                  {spent ? ` · ${money(spent)} spent this month` : ''}
+                  {a.limit ? ` (${Math.round((spent / a.limit) * 100)}% of ${money(a.limit)} limit)` : ''}
                 </Text>
               </View>
-              <Text style={styles.rowAmt}>{spent ? money(spent) : ''}</Text>
+              <Text style={[styles.rowAmt, !hasBal && { color: colors.faint }]}>{hasBal ? (accountIsDebt(a) ? `${money(bal)} owed` : money(bal)) : 'Add balance'}</Text>
               <Icon name="chevron" size={16} color={colors.faint} />
             </Tap>
           );

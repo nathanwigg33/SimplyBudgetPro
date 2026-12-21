@@ -2,7 +2,7 @@ import { HScroll } from '../components/HScroll';
 import { GuideButton } from '../components/GuideButton';
 import { useFirstVisitGuide } from '../lib/tour';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
@@ -137,6 +137,36 @@ export default function AddTxn() {
     });
     router.back();
   }
+
+  // Computer keyboard: type the amount, Backspace to fix it, Enter to save
+  // (not while typing in the name box, which takes its own keys).
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = document.activeElement as HTMLElement | null;
+      const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable);
+      if (e.key === 'Enter') {
+        // Handled here first, so a category or account button that still has focus after a click doesn't take it.
+        e.preventDefault();
+        e.stopPropagation();
+        if (typing) el?.blur();
+        saveRef.current();
+        return;
+      }
+      if (typing) return;
+      if (/^[0-9]$/.test(e.key)) press(e.key);
+      else if (e.key === '.' || e.key === ',') press('.');
+      else if (e.key === 'Backspace') press('⌫');
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, []);
 
   const today = toISO(new Date());
   const yd = new Date();

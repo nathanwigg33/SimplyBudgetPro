@@ -117,7 +117,8 @@ export function HScroll({ children, ...props }: Omit<ScrollViewProps, 'horizonta
 }
 
 const styles = StyleSheet.create({
-  wrap: { position: 'relative' },
+  // Shrinks to the space it's given (also inside a row, like the yearly table) instead of growing to fit its contents.
+  wrap: { position: 'relative', flexShrink: 1, minWidth: 0 },
   arrow: {
     position: 'absolute',
     top: '50%',

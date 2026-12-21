@@ -86,9 +86,10 @@ function InOutBars({ months, picked, onPick }: { months: YearMonth[]; picked: nu
   const axisW = 40;
   const top = 8;
   const live = months.filter((m) => !m.future);
-  const hi = Math.max(1, ...live.map((m) => Math.max(m.income, m.spent, m.leftOver)));
+  // No money yet: a plain $0–$100 scale rather than $0.25 steps that all read “$1”.
+  const hi = Math.max(0, ...live.map((m) => Math.max(m.income, m.spent, m.leftOver))) || 100;
   const lo = Math.min(0, ...live.map((m) => m.leftOver));
-  const step = niceStep(hi - lo);
+  const step = Math.max(1, niceStep(hi - lo));
   const maxV = Math.ceil(hi / step) * step;
   const minV = Math.floor(lo / step) * step;
   const ticks: number[] = [];
