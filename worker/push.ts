@@ -1,9 +1,7 @@
 /**
- * Push notifications: the signing key, saving each phone's subscription, sending, and the hourly
- * job that works out each account's reminders and alerts.
+ * Push notifications: the signing key, saving each phone's subscription, and sending.
  */
 import { buildPushPayload, type PushSubscription, type VapidKeys } from '@block65/webcrypto-web-push';
-import { computeAlerts, impliedKeys, type Alert } from '../src/lib/alerts';
 
 export interface PushEnv {
   DB: D1Database;
@@ -34,35 +32,49 @@ export async function vapidKeys(env: PushEnv, origin?: string): Promise<VapidKey
 }
 
 interface SubRow {
+  user_id: string;
   endpoint: string;
   p256dh: string;
   auth: string;
 }
 
-/** Send one notification to every phone/browser on an account; forget ones that have gone away. */
-export async function pushToUser(env: PushEnv, userId: string, msg: { title: string; body: string; url?: string; tag?: string }) {
-  const subs = await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subs WHERE user_id = ?').bind(userId).all<SubRow>();
-  if (!subs.results.length) return { sent: 0, failed: 0 };
-  const vapid = await vapidKeys(env);
+export interface PushMsg {
+  title: string;
+  body: string;
+  url?: string;
+  tag?: string;
+}
+
+/** Send notifications to every phone/browser on each account; forget ones that have gone away. */
+export async function sendPushes(env: PushEnv, list: { user: string; msg: PushMsg }[]) {
   let sent = 0;
   let failed = 0;
-  for (const s of subs.results) {
-    const sub: PushSubscription = { endpoint: s.endpoint, expirationTime: null, keys: { p256dh: s.p256dh, auth: s.auth } };
-    try {
-      const payload = await buildPushPayload({ data: JSON.stringify(msg), options: { ttl: 60 * 60 * 12, urgency: 'normal', topic: msg.tag?.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || undefined } }, sub, vapid);
-      const res = await fetch(s.endpoint, payload as RequestInit);
-      if (res.ok) sent++;
-      else {
+  if (!list.length) return { sent, failed };
+  const users = [...new Set(list.map((x) => x.user))];
+  const subs = (await env.DB.prepare('SELECT user_id, endpoint, p256dh, auth FROM push_subs WHERE user_id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(users)).all<SubRow>()).results;
+  if (!subs.length) return { sent, failed };
+  const vapid = await vapidKeys(env);
+  const gone = new Set<string>();
+  for (const { user, msg } of list)
+    for (const s of subs) {
+      if (s.user_id !== user || gone.has(s.endpoint)) continue;
+      const sub: PushSubscription = { endpoint: s.endpoint, expirationTime: null, keys: { p256dh: s.p256dh, auth: s.auth } };
+      try {
+        const payload = await buildPushPayload({ data: JSON.stringify(msg), options: { ttl: 60 * 60 * 12, urgency: 'normal', topic: msg.tag?.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || undefined } }, sub, vapid);
+        const res = await fetch(s.endpoint, payload as RequestInit);
+        if (res.ok) sent++;
+        else {
+          failed++;
+          // 404/410: that phone unsubscribed or the app was removed from it.
+          if (res.status === 404 || res.status === 410) gone.add(s.endpoint);
+          else console.warn('push failed', res.status, await res.text().catch(() => ''));
+        }
+      } catch (e) {
         failed++;
-        // 404/410: that phone unsubscribed or the app was removed from it.
-        if (res.status === 404 || res.status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ?').bind(s.endpoint).run();
-        else console.warn('push failed', res.status, await res.text().catch(() => ''));
+        console.warn('push error', String(e));
       }
-    } catch (e) {
-      failed++;
-      console.warn('push error', String(e));
     }
-  }
+  if (gone.size) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...gone])).run();
   return { sent, failed };
 }
 
@@ -73,29 +85,4 @@ export async function saveSubscription(env: PushEnv, userId: string, sub: { endp
   )
     .bind(sub.endpoint, userId, sub.keys.p256dh, sub.keys.auth, Date.now(), device.slice(0, 120))
     .run();
-}
-
-/**
- * Work out one account's alerts and send the new ones. Alerts already sent (same key) are skipped,
- * so running this every hour is safe.
- */
-export async function runAlertsFor(env: PushEnv, userId: string, doc: any, now = new Date()): Promise<Alert[]> {
-  const alerts = computeAlerts(doc, now);
-  if (!alerts.length) return [];
-  const fresh: Alert[] = [];
-  for (const a of alerts) {
-    const r = await env.DB.prepare('INSERT OR IGNORE INTO alerts (user_id, dkey, kind, title, body, url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(userId, a.key, a.kind, a.title, a.body, a.url, now.getTime())
-      .run();
-    if (r.meta.changes) {
-      fresh.push(a);
-      // Reaching 75% also covers 25% and 50%, so those never arrive late.
-      for (const k of impliedKeys(a))
-        await env.DB.prepare('INSERT OR IGNORE INTO alerts (user_id, dkey, kind, title, body, url, created_at, shown, read) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1)')
-          .bind(userId, k, a.kind, a.title, a.body, a.url, now.getTime())
-          .run();
-    }
-  }
-  for (const a of fresh) await pushToUser(env, userId, { title: a.title, body: a.body, url: a.url, tag: a.key });
-  return fresh;
 }

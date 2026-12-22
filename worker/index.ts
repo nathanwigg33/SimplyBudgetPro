@@ -4,8 +4,9 @@
  * Everything under /api/* lands here; every other path is the app itself (static files).
  */
 import { MailEnv, resetEmail, sendMail } from './mail';
-import { entitlement, plansLive } from './plans';
-import { pushToUser, runAlertsFor, saveSubscription, vapidKeys } from './push';
+import { notifyOf, runHourly } from './hourly';
+import { entitlement } from './plans';
+import { saveSubscription, sendPushes, vapidKeys } from './push';
 
 interface AppEnv extends MailEnv {
   DB: D1Database;
@@ -40,28 +41,9 @@ export default {
 
   /** Every hour: each account's reminders (at their chosen hour) and alerts (while they're awake). */
   async scheduled(_ev: ScheduledController, env: AppEnv, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(runAllAlerts(env));
+    ctx.waitUntil(runHourly(env, gunzip));
   },
 };
-
-async function runAllAlerts(env: AppEnv, now = new Date()) {
-  const rows = await env.DB.prepare('SELECT user_id, data FROM user_data ORDER BY updated_at DESC LIMIT 1000').all<{ user_id: string; data: ArrayBuffer | number[] }>();
-  const live = await plansLive(env);
-  let made = 0;
-  for (const r of rows.results) {
-    try {
-      // Reminders and push alerts are a Pro feature.
-      if ((await entitlement(env, r.user_id, now.getTime(), live)).level !== 'pro') continue;
-      const doc = JSON.parse(await gunzip(r.data));
-      made += (await runAlertsFor(env, r.user_id, doc, now)).length;
-    } catch (e) {
-      console.warn('alerts failed for an account', String(e));
-    }
-  }
-  // Keep the bell to the last 60 days.
-  await env.DB.prepare('DELETE FROM alerts WHERE created_at < ?').bind(now.getTime() - 60 * 86400000).run();
-  console.log(`alerts: ${made} new across ${rows.results.length} accounts`);
-}
 
 async function route(req: Request, env: AppEnv, url: URL): Promise<Response> {
   const p = url.pathname;
@@ -246,7 +228,7 @@ async function pushUnsubscribe(req: Request, env: AppEnv) {
 
 async function pushTest(req: Request, env: AppEnv) {
   const u = await auth(req, env);
-  const r = await pushToUser(env, u.id, { title: 'Notifications are on 🎉', body: 'You’ll get reminders and alerts from Dove Dollar here.', url: '/', tag: 'test' });
+  const r = await sendPushes(env, [{ user: u.id, msg: { title: 'Notifications are on 🎉', body: 'You’ll get reminders and alerts from Dove Dollar here.', url: '/', tag: 'test' } }]);
   return json(r);
 }
 
@@ -301,15 +283,16 @@ async function putData(req: Request, env: AppEnv) {
   if (!data || typeof data !== 'object') throw new HttpError(400, 'Missing data.');
   const blob = await gzip(JSON.stringify(data));
   if (blob.byteLength > 1_900_000) throw new HttpError(413, 'Your budget is too large to save. Please contact support.');
+  const notify = JSON.stringify(notifyOf(data)); // kept beside the budget for the hourly check
   const now = Date.now();
   const base = Number(baseRev ?? 0);
   // Save only if nobody else saved since this device last synced; otherwise hand back the newer copy to merge.
   const res =
     base === 0
-      ? await env.DB.prepare('INSERT INTO user_data (user_id, data, rev, updated_at) VALUES (?, ?, 1, ?) ON CONFLICT(user_id) DO NOTHING')
-          .bind(u.id, blob, now)
+      ? await env.DB.prepare('INSERT INTO user_data (user_id, data, rev, updated_at, notify) VALUES (?, ?, 1, ?, ?) ON CONFLICT(user_id) DO NOTHING')
+          .bind(u.id, blob, now, notify)
           .run()
-      : await env.DB.prepare('UPDATE user_data SET data = ?, rev = rev + 1, updated_at = ? WHERE user_id = ? AND rev = ?').bind(blob, now, u.id, base).run();
+      : await env.DB.prepare('UPDATE user_data SET data = ?, rev = rev + 1, updated_at = ?, notify = ? WHERE user_id = ? AND rev = ?').bind(blob, now, notify, u.id, base).run();
   if (res.meta.changes === 1) return json({ rev: base + 1, updatedAt: now });
   const row = await env.DB.prepare('SELECT data, rev FROM user_data WHERE user_id = ?').bind(u.id).first<{ data: ArrayBuffer | number[]; rev: number }>();
   if (!row) throw new HttpError(409, 'Please try again.');
