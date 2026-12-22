@@ -6,7 +6,7 @@ import React, { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
-import { Card, EmojiBadge, SectionTitle, Tap } from '../../components/ui';
+import { Card, EmojiBadge, SectionTitle, Tap, FitText } from '../../components/ui';
 import { TransferList } from '../../components/TransferList';
 import { WorthChart } from '../../components/WorthChart';
 import { money, toISO } from '../../lib/format';
@@ -89,7 +89,7 @@ function Worth() {
           <Text style={styles.rowTitle} numberOfLines={1}>
             {l.goalId ? l.name.replace(/^\S+\s/, '') : l.name}
           </Text>
-          <Text style={[styles.rowSub, stale > 30 && !l.excluded && { color: colors.warn }]} numberOfLines={1}>
+          <Text style={[styles.rowSub, stale > 30 && !l.excluded && { color: colors.warnInk }]} numberOfLines={1}>
             {l.excluded ? 'Not counted in net worth' : sub}
           </Text>
         </View>
@@ -121,9 +121,9 @@ function Worth() {
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
           <View nativeID="g-worth-net" style={{ flexShrink: 1 }}>
             <Text style={styles.heroLabel}>Net worth</Text>
-            <Text style={styles.heroBig} adjustsFontSizeToFit numberOfLines={1}>
+            <FitText style={styles.heroBig}>
               {money(sum.net)}
-            </Text>
+            </FitText>
           </View>
           <GuideButton id="worth" light />
         </View>

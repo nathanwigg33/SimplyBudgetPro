@@ -21,7 +21,7 @@ export function DebtDueList() {
     const today = new Date();
     const t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
     const recent = new Date(t0 - 20 * 86400000);
-    return getDebts(accounts, items, txns, transfers)
+    return getDebts(accounts, items, txns, transfers, recurring)
       // Debts with an automatic payment take care of themselves: it logs on its own, or it shows
       // under "Needs your OK" on the day, so the same payment never has two alerts.
       .filter((d) => d.balance > 0.005 && d.dueDay && !recurring.some((r) => r.payDebt === d.key && !r.paused))

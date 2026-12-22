@@ -1,3 +1,4 @@
+import { budgetFor } from '../../lib/calc';
 import { HScroll } from '../../components/HScroll';
 import { GuideButton } from '../../components/GuideButton';
 import { useFirstVisitGuide } from '../../lib/tour';
@@ -50,7 +51,7 @@ const shortDay = (iso: string) => fromISO(iso).toLocaleDateString('en-US', { mon
 const STATUS: Record<CalEvent['status'], { label: string; color: string; bg: string }> = {
   paid: { label: 'Done ✓', color: colors.good, bg: colors.goodBg },
   upcoming: { label: 'Coming up', color: colors.sub, bg: colors.track },
-  today: { label: 'Today', color: colors.warn, bg: colors.warnBg },
+  today: { label: 'Today', color: colors.warnInk, bg: colors.warnBg },
   overdue: { label: 'Waiting', color: colors.bad, bg: colors.badBg },
 };
 
@@ -84,7 +85,7 @@ function CalendarTab() {
   const cal2 = useMemo(() => (otherMonth ? buildMonth(s, otherMonth, today, acctId) : undefined), [...deps, otherMonth]);
   const dayAt = (iso: string): CalDay | undefined => (iso.startsWith(month) ? cal : cal2)?.days.find((d) => d.date === iso);
   // Everyday spending (the "Spending" categories) and its budget; bills have their own bar.
-  const spendBudget = useMemo(() => s.categories.filter((c) => c.type === 'variable').reduce((a, c) => a + (c.budget || 0), 0), [s.categories]);
+  const spendBudget = useMemo(() => s.categories.filter((c) => c.type === 'variable').reduce((a, c) => a + (budgetFor(c, month) || 0), 0), [s.categories, month]);
   const streak = useMemo(() => noSpendStreak(s, today), [s.categories, s.txns, today]);
 
   // Switching months: pick today if it's in view, else the 1st.
@@ -514,7 +515,7 @@ const styles = StyleSheet.create({
   wkSumLabel: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.ink },
   wkSumAmt: { fontSize: 14, fontWeight: '800' },
   wkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 9, paddingHorizontal: 2 },
-  wkIcons: { flex: 1, fontSize: 15, color: colors.warn },
+  wkIcons: { flex: 1, fontSize: 15, color: colors.warnInk },
   chev: { fontSize: 22, color: colors.faint, fontWeight: '600', marginLeft: -4 },
   scrim: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.35)' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: '82%', backgroundColor: colors.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26 },

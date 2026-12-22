@@ -37,10 +37,10 @@ export const isDark = scheme === 'dark';
 /** Colorful color → its Black & white partner (grays, with bright green/red kept for good and bad). */
 const MONO: Record<string, string> = {
   // Base
-  '#F4F5FA': '#F5F5F5', '#14152B': '#111111', '#6B6F86': '#6B6B6B', '#A3A7BC': '#A6A6A6',
+  '#F4F5FA': '#F5F5F5', '#14152B': '#111111', '#6B6F86': '#6B6B6B', '#A3A7BC': '#A6A6A6', '#73778E': '#707070', '#9195AA': '#959595',
   '#ECEDF4': '#EAEAEA', '#EEF0F6': '#EDEDED', '#5B4CF0': '#111111', '#8A5CF6': '#444444',
   '#3B2FD9': '#0E0E0E', '#7B4DF2': '#161616', '#B067F0': '#262626',
-  '#16A36A': '#16A34A', '#E3F7EE': '#DCF5E5', '#E8930C': '#8A6A2E', '#FFF3DD': '#F3EFE6',
+  '#0C7F50': '#138A3F', '#16A36A': '#16A34A', '#E3F7EE': '#DCF5E5', '#E8930C': '#8A6A2E', '#9A5900': '#7A5C24', '#FFF3DD': '#F3EFE6',
   '#E5484D': '#E5383B', '#FDE8E9': '#FCE4E4',
   // Category types
   '#F2711C': '#5C5C5C', '#FEEFE3': '#EFEFEF', '#0EA5E9': '#8C8C8C', '#E1F3FC': '#F0F0F0',
@@ -60,10 +60,10 @@ const MONO: Record<string, string> = {
 /** Colorful color → its Dark mode partner (near-black, a dark teal header and accent, brighter chart colors). */
 const DARK: Record<string, string> = {
   // Base: near-black with a hint of teal, dark teal header, teal accent
-  '#F4F5FA': '#111416', '#FFFFFF': '#1A1F21', '#14152B': '#EEF4F4', '#6B6F86': '#9AA8AB', '#A3A7BC': '#65767A',
+  '#F4F5FA': '#111416', '#FFFFFF': '#1A1F21', '#14152B': '#EEF4F4', '#6B6F86': '#9AA8AB', '#A3A7BC': '#65767A', '#73778E': '#82949A', '#9195AA': '#6C7D82',
   '#ECEDF4': '#263033', '#EEF0F6': '#263033', '#5B4CF0': '#12A594', '#8A5CF6': '#2DD4BF',
   '#3B2FD9': '#0E2A2E', '#7B4DF2': '#113539', '#B067F0': '#134047',
-  '#16A36A': '#3DD68C', '#E3F7EE': '#16382A', '#E8930C': '#F5B33D', '#FFF3DD': '#3A2E17',
+  '#0C7F50': '#3DD68C', '#16A36A': '#3DD68C', '#E3F7EE': '#16382A', '#E8930C': '#F5B33D', '#9A5900': '#F5B33D', '#FFF3DD': '#3A2E17',
   '#E5484D': '#FF6B70', '#FDE8E9': '#3D1E22',
   // Category types
   '#F2711C': '#FF8A47', '#FEEFE3': '#3A2619', '#0EA5E9': '#38BDF8', '#E1F3FC': '#15303D',
@@ -97,7 +97,8 @@ const raw = {
   card: '#FFFFFF',
   ink: '#14152B',
   sub: '#6B6F86',
-  faint: '#A3A7BC',
+  faint: '#73778E', // quiet labels: light, but still easy to read
+  hint: '#9195AA', // example text inside empty boxes
   line: '#ECEDF4',
   track: '#EEF0F6',
   brand: '#5B4CF0',
@@ -105,9 +106,10 @@ const raw = {
   heroA: '#3B2FD9',
   heroB: '#7B4DF2',
   heroC: '#B067F0',
-  good: '#16A36A',
+  good: '#0C7F50',
   goodBg: '#E3F7EE',
   warn: '#E8930C',
+  warnInk: '#9A5900', // warning words (the brighter amber is for bars)
   warnBg: '#FFF3DD',
   bad: '#E5484D',
   badBg: '#FDE8E9',
@@ -122,7 +124,7 @@ const rawTypeMeta: Record<
   CategoryType,
   { label: string; plural: string; color: string; tint: string; emoji: string }
 > = {
-  income: { label: 'Income', plural: 'Income', color: '#16A36A', tint: '#E3F7EE', emoji: '💰' },
+  income: { label: 'Income', plural: 'Income', color: '#0C7F50', tint: '#E3F7EE', emoji: '💰' },
   fixed: { label: 'Fixed', plural: 'Fixed bills', color: '#5B4CF0', tint: '#ECEAFE', emoji: '🏠' },
   variable: { label: 'Everyday', plural: 'Everyday spending', color: '#F2711C', tint: '#FEEFE3', emoji: '🛍' },
   savings: { label: 'Savings', plural: 'Savings', color: '#0EA5E9', tint: '#E1F3FC', emoji: '🏦' },

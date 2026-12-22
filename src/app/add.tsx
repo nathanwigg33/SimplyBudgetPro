@@ -3,7 +3,7 @@ import { GuideButton } from '../components/GuideButton';
 import { useFirstVisitGuide } from '../lib/tour';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
 import { Chip, confirmAction, Tap, tap } from '../components/ui';
@@ -17,6 +17,9 @@ import { colors, typeMeta, typeOrder } from '../lib/theme';
 export default function AddTxn() {
   useFirstVisitGuide('add');
   const insets = useSafeAreaInsets();
+  const win = useWindowDimensions();
+  const side = win.width > win.height && win.height < 520; // phone turned sideways: keypad beside the form
+  const short = !side && win.height < 700; // small phone: smaller keys leave room for the form
   const { id, date: dateParam } = useLocalSearchParams<{ id?: string; date?: string }>();
   const txns = useStore((s) => s.txns);
   const cats = useStore((s) => s.categories);
@@ -31,7 +34,7 @@ export default function AddTxn() {
   const [direction, setDirection] = useState<'in' | 'out'>(existing?.direction ?? 'out');
   const [amount, setAmount] = useState(existing ? String(existing.amount) : '');
   const [desc, setDesc] = useState(existing?.desc ?? '');
-  const [catId, setCatId] = useState(existing?.categoryId ?? lastOut?.categoryId ?? cats[0]?.id);
+  const [catId, setCatId] = useState<string | undefined>(existing?.categoryId) /* picked by you, or filled in from a name you've used before */;
   const [acctId, setAcctId] = useState(existing?.accountId ?? lastOut?.accountId ?? accts[0]?.id);
   const [date, setDate] = useState(existing?.date ?? (dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : toISO(new Date())));
   const [touchedCat, setTouchedCat] = useState(!!existing);
@@ -69,19 +72,25 @@ export default function AddTxn() {
     return out;
   }, [desc, recent]);
 
+  const guessed = useRef(false);
   function onDesc(v: string) {
     setDesc(v);
     const match = recent.find((t) => t.desc.toLowerCase() === v.trim().toLowerCase());
-    if (match && !touchedCat) {
+    if (touchedCat) return;
+    if (match) {
       setCatId(match.categoryId);
       setAcctId(match.accountId);
+      guessed.current = true;
+    } else if (guessed.current) {
+      guessed.current = false; // no longer that name, so not that category either
+      setCatId(undefined);
     }
   }
 
   function pickSuggestion(t: (typeof txns)[number]) {
     tap();
     setDesc(t.desc);
-    setCatId(t.categoryId);
+    setCatId(cats.some((c) => c.id === t.categoryId) ? t.categoryId : undefined);
     setAcctId(t.accountId);
     setDirection(t.direction);
     if (!amount) setAmount(String(t.amount));
@@ -120,8 +129,10 @@ export default function AddTxn() {
   const [guardChoice, setGuardChoice] = useState<'month' | 'extra'>('month');
   const guard = !existing && direction === 'out' && target ? monthAutopay(recurring, target, date, loggedIds) : undefined;
 
+  const saved = useRef(false);
   function save() {
-    if (!canSave) return;
+    if (!canSave || saved.current) return;
+    saved.current = true; // a double tap (or holding Enter) saves once
     if (guard?.state === 'upcoming' && guardChoice === 'month') skipRecurring(guard.r.id, guard.date);
     tap('success');
     saveTxn({
@@ -194,9 +205,10 @@ export default function AddTxn() {
               key={d}
               onPress={() => {
                 setDirection(d);
+                // Income has few categories: with just one, it's picked for you.
                 if (!touchedCat) {
-                  const pick = d === 'in' ? cats.find((c) => c.type === 'income') : cats.find((c) => c.id === lastOut?.categoryId);
-                  if (pick) setCatId(pick.id);
+                  const income = cats.filter((c) => c.type === 'income');
+                  setCatId(d === 'in' && income.length === 1 ? income[0].id : undefined);
                 }
               }}
               style={[styles.segItem, direction === d && styles.segOn]}>
@@ -221,9 +233,10 @@ export default function AddTxn() {
         )}
       </View>
 
+      <View style={{ flex: 1, flexDirection: side ? 'row' : 'column' }}>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingBottom: 12 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View nativeID="g-add-amount" style={styles.amountWrap}>
-          <Text style={[styles.amount, { color: direction === 'in' ? colors.good : colors.ink }, !amount && { color: colors.faint }]} adjustsFontSizeToFit numberOfLines={1}>
+        <View nativeID="g-add-amount" style={[styles.amountWrap, (side || short) && { paddingVertical: side ? 2 : 6 }]}>
+          <Text style={[styles.amount, { color: direction === 'in' ? colors.good : colors.ink }, !amount && { color: colors.hint }, (side || short) && { fontSize: 44 }]} adjustsFontSizeToFit numberOfLines={1}>
             <Text style={styles.dollar}>$</Text>
             {pretty}
           </Text>
@@ -231,7 +244,7 @@ export default function AddTxn() {
         </View>
 
         <View nativeID="g-add-desc" style={styles.pad20}>
-          <TextInput value={desc} onChangeText={onDesc} placeholder="What was it? (e.g. Kroger)" placeholderTextColor={colors.faint} style={styles.desc} returnKeyType="done" />
+          <TextInput value={desc} onChangeText={onDesc} placeholder="What was it? (e.g. Kroger)" placeholderTextColor={colors.hint} style={styles.desc} returnKeyType="done" />
           {suggestions.length > 0 && (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
               {suggestions.map((t) => (
@@ -272,7 +285,7 @@ export default function AddTxn() {
                 <Chip key={k} label={debtName(k)!} active={target === k} onPress={() => setPickedDebt(k)} color={colors.brand} />
               ))}
             </View>
-            {!target && <Text style={[styles.linkNote, { color: colors.warn }]}>Pick the loan this payment goes to</Text>}
+            {!target && <Text style={[styles.linkNote, { color: colors.warnInk }]}>Pick the loan this payment goes to</Text>}
           </>
         )}
 
@@ -305,17 +318,18 @@ export default function AddTxn() {
         </View>
       </ScrollView>
 
-      <View style={[styles.padArea, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+      <View style={[styles.padArea, { paddingBottom: Math.max(insets.bottom, side || short ? 8 : 14) }, side && styles.padSide]}>
         <View nativeID="g-add-keys" style={styles.keys}>
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '⌫'].map((k) => (
-            <Tap key={k} onPress={() => press(k)} haptic={false} style={styles.key}>
+            <Tap key={k} onPress={() => press(k)} haptic={false} style={[styles.key, (side || short) && { height: 42 }]}>
               <Text style={styles.keyText}>{k}</Text>
             </Tap>
           ))}
         </View>
-        <Tap nativeID="g-add-save" onPress={save} disabled={!canSave} style={[styles.save, !canSave && { opacity: 0.4 }]}>
-          <Text style={styles.saveText}>{existing ? 'Save changes' : direction === 'in' ? 'Add money in' : 'Add expense'}</Text>
+        <Tap nativeID="g-add-save" onPress={save} disabled={!canSave} style={[styles.save, (side || short) && { height: 48 }, !canSave && { opacity: 0.4 }]}>
+          <Text style={styles.saveText}>{existing ? 'Save changes' : value > 0 && !catId ? 'Pick a category' : direction === 'in' ? 'Add money in' : 'Add expense'}</Text>
         </Tap>
+      </View>
       </View>
     </View>
   );
@@ -342,6 +356,7 @@ const styles = StyleSheet.create({
   stepBtn: { width: 30, height: 36, alignItems: 'center', justifyContent: 'center' },
   stepText: { fontSize: 14, fontWeight: '700', color: colors.ink, minWidth: 54, textAlign: 'center' },
   padArea: { backgroundColor: colors.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: 10, paddingHorizontal: 16, boxShadow: '0px -6px 20px rgba(26,24,80,0.06)' },
+  padSide: { width: 300, borderTopRightRadius: 0, borderTopLeftRadius: 24, justifyContent: 'center' },
   keys: { flexDirection: 'row', flexWrap: 'wrap' },
   key: { width: '33.333%', height: 52, alignItems: 'center', justifyContent: 'center' },
   keyText: { fontSize: 26, fontWeight: '600', color: colors.ink },

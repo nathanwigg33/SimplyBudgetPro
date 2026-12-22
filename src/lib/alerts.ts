@@ -109,7 +109,7 @@ export function computeAlerts(d: AlertDoc, now = new Date()): Alert[] {
           out.push({ key: `wait:${r.id}:${date}`, kind: 'bills', title: `Still waiting: ${r.desc}`, body: `${amt(r.amount)} was due ${date.slice(5).replace('-', '/')}. Open the app to log or skip it.`, url: '/' });
     }
     // Loans and cards with a due day but no automatic payment.
-    const debts = getDebts(d.accounts ?? [], d.worthItems ?? [], txns, d.transfers ?? []);
+    const debts = getDebts(d.accounts ?? [], d.worthItems ?? [], txns, d.transfers ?? [], d.recurring ?? []);
     for (const debt of debts) {
       if (!debt.dueDay || debt.balance <= 0.005 || recurring.some((r) => r.payDebt === debt.key)) continue;
       const [y, m] = today.split('-').map(Number);

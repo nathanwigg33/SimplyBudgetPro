@@ -3,8 +3,8 @@ const SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'O
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 export function money(n: number, opts: { cents?: boolean; sign?: boolean } = {}) {
-  const neg = n < 0;
   const abs = Math.abs(n);
+  const neg = n < 0 && abs >= (opts.cents ? 0.005 : 0.5); // rounds to zero: no "-$0"
   const s = abs.toLocaleString('en-US', {
     minimumFractionDigits: opts.cents ? 2 : 0,
     maximumFractionDigits: opts.cents ? 2 : 0,
@@ -65,4 +65,10 @@ export function greeting() {
 
 export function uid() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+}
+
+/** Cleans up a typed dollar amount: digits with at most one point, cents, and a sensible length. */
+export function cleanMoney(t: string) {
+  const [whole, ...rest] = t.replace(/[^0-9.]/g, '').split('.');
+  return whole.slice(0, 8) + (rest.length ? '.' + rest.join('').slice(0, 2) : '');
 }

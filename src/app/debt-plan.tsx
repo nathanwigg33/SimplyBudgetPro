@@ -19,7 +19,8 @@ function DebtPlanScreen() {
   const plan = useStore((s) => s.debtPlan);
   const setPlan = useStore((s) => s.setDebtPlan);
 
-  const debts = useMemo(() => getDebts(accounts, items, txns, transfers).filter((d) => d.balance > 0.005), [accounts, items, txns, transfers]);
+  const recurring = useStore((s) => s.recurring);
+  const debts = useMemo(() => getDebts(accounts, items, txns, transfers, recurring).filter((d) => d.balance > 0.005), [accounts, items, txns, transfers, recurring]);
   const snow = useMemo(() => simulate(debts, 'snowball', plan.extra), [debts, plan.extra]);
   const aval = useMemo(() => simulate(debts, 'avalanche', plan.extra), [debts, plan.extra]);
   const chosen = plan.strategy === 'snowball' ? snow : aval;

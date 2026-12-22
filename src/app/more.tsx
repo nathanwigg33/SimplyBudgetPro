@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   blurb: { fontSize: 13, color: colors.sub, marginTop: 2 },
   star: { fontSize: 24, color: colors.faint, width: 30, textAlign: 'center' },
   inBar: { fontSize: 12, fontWeight: '700', color: colors.brand, backgroundColor: tc('#ECEAFE'), paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, overflow: 'hidden' },
-  note: { fontSize: 14, fontWeight: '600', color: colors.warn, textAlign: 'center', marginTop: 12 },
+  note: { fontSize: 14, fontWeight: '600', color: colors.warnInk, textAlign: 'center', marginTop: 12 },
   reset: { marginTop: 16, alignItems: 'center', paddingVertical: 10 },
   resetText: { fontSize: 14, fontWeight: '700', color: colors.sub },
 });

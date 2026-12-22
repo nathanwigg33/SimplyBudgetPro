@@ -7,7 +7,7 @@ import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, G, LinearGradient as SvgGrad, Line, Path, Rect, Stop } from 'react-native-svg';
 import { Icon } from '../../components/Icon';
-import { Ring, Tap } from '../../components/ui';
+import { Ring, Tap, FitText } from '../../components/ui';
 import { money, shortDate } from '../../lib/format';
 import { firstMonth } from '../../lib/review';
 import { useStore } from '../../lib/store';
@@ -157,21 +157,21 @@ function InOutBars({ months, picked, onPick }: { months: YearMonth[]; picked: nu
       <View style={styles.pickedRow}>
         <View style={[styles.pickedBox, { backgroundColor: tc('#E8F7EF') }]}>
           <Text style={[styles.pickedLabel, { color: IN }]}>Money in</Text>
-          <Text style={styles.pickedVal} numberOfLines={1} adjustsFontSizeToFit>
+          <FitText style={styles.pickedVal}>
             {money(m.income)}
-          </Text>
+          </FitText>
         </View>
         <View style={[styles.pickedBox, { backgroundColor: tc('#FEF0E6') }]}>
           <Text style={[styles.pickedLabel, { color: OUT }]}>Money out</Text>
-          <Text style={styles.pickedVal} numberOfLines={1} adjustsFontSizeToFit>
+          <FitText style={styles.pickedVal}>
             {money(m.spent)}
-          </Text>
+          </FitText>
         </View>
         <View style={[styles.pickedBox, { backgroundColor: m.leftOver < 0 ? colors.badBg : tc('#EFEDFF') }]}>
           <Text style={[styles.pickedLabel, { color: m.leftOver < 0 ? colors.bad : LEFT }]}>Left over</Text>
-          <Text style={[styles.pickedVal, m.leftOver < 0 && { color: colors.bad }]} numberOfLines={1} adjustsFontSizeToFit>
+          <FitText style={[styles.pickedVal, m.leftOver < 0 && { color: colors.bad }]}>
             {money(m.leftOver)}
-          </Text>
+          </FitText>
         </View>
       </View>
     </View>
@@ -256,9 +256,9 @@ function Donut({ parts }: { parts: { type: keyof typeof typeMeta; value: number 
           })}
         </Svg>
         <Text style={styles.donutLabel}>Total out</Text>
-        <Text style={styles.donutVal} numberOfLines={1} adjustsFontSizeToFit>
+        <FitText style={styles.donutVal}>
           {money(total)}
-        </Text>
+        </FitText>
       </View>
       <View style={{ flex: 1, gap: 9 }}>
         {parts.map((p) => (
@@ -347,9 +347,9 @@ function YearTab() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.sumEyebrow}>{kept ? `🎉 Kept in ${year}${year === thisYear ? ' so far' : ''}` : `⚠️ Overspent in ${year}`}</Text>
-                  <Text style={styles.sumBig} numberOfLines={1} adjustsFontSizeToFit>
+                  <FitText style={styles.sumBig}>
                     {money(Math.abs(y.total.leftOver))}
-                  </Text>
+                  </FitText>
                 </View>
                 {y.total.income > 0 && (
                   <Ring pct={rate} size={84} stroke={9} track="rgba(255,255,255,0.22)" from="#FFFFFF" to={tc('#D7FBE8')}>
@@ -368,9 +368,9 @@ function YearTab() {
                     {i > 0 && <View style={styles.splitDivider} />}
                     <View style={{ flex: 1 }}>
                       <Text style={styles.splitLabel}>{label}</Text>
-                      <Text style={styles.splitVal} numberOfLines={1} adjustsFontSizeToFit>
+                      <FitText style={styles.splitVal}>
                         {money(v as number)}
-                      </Text>
+                      </FitText>
                     </View>
                   </React.Fragment>
                 ))}
@@ -381,9 +381,9 @@ function YearTab() {
             <View nativeID="g-year-stats" style={styles.stats}>
               <View style={styles.stat}>
                 <Text style={styles.statLabel}>📈 Net worth</Text>
-                <Text style={[styles.statVal, netChange !== undefined && { color: netChange >= 0 ? colors.good : colors.bad }]} numberOfLines={1} adjustsFontSizeToFit>
+                <FitText style={[styles.statVal, netChange !== undefined && { color: netChange >= 0 ? colors.good : colors.bad }]}>
                   {netChange !== undefined ? signed(netChange) : '—'}
-                </Text>
+                </FitText>
               </View>
               <View style={styles.stat}>
                 <Text style={styles.statLabel}>⭐ Best month</Text>
@@ -393,9 +393,9 @@ function YearTab() {
               </View>
               <View style={styles.stat}>
                 <Text style={styles.statLabel}>📅 Avg out</Text>
-                <Text style={styles.statVal} numberOfLines={1} adjustsFontSizeToFit>
+                <FitText style={styles.statVal}>
                   {money(y.total.spent / Math.max(1, y.months.filter((m) => m.hasData).length))}
-                </Text>
+                </FitText>
               </View>
             </View>
 

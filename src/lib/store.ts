@@ -2,13 +2,14 @@ import { SETUP_STEPS, SetupStep } from './setupSteps';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { monthKey, toISO, uid } from './format';
+import { monthKey, shiftMonth, toISO, uid } from './format';
 import { summarize, worthLines } from './networth';
 import { starterAccounts, starterCategories } from './seed';
-import { autopayAmount, catDebtKeys, getDebts } from './debt';
+import { autopayAmount, catDebtKeys, getDebts, interestDue } from './debt';
 import { DEFAULT_FAVORITES } from './nav';
-import { dueDates, splitAmount, txnId } from './recurring';
+import { doneAfterChange, dueDates, splitAmount, txnId } from './recurring';
 import { goalTxn } from './goals';
+import { adoptOrphans, moveCategory, pauseWithoutPlace, replacePlace } from './cleanup';
 import { Account, Category, DebtPlan, Goal, MoneyRef, NotifyPrefs, Recurring, RetirementPlan, Transfer, Txn, WorthItem, WorthSnapshot } from './types';
 
 /** Everything on, a morning round-up at 8, bills a day ahead, in this device's time zone. */
@@ -58,9 +59,11 @@ interface State {
   saveCategory: (c: Omit<Category, 'id'> & { id?: string }) => void;
   /** Links a debt to a budget category (several debts can share one), or unlinks it with catId undefined. A debt belongs to one category. */
   linkCategory: (catId: string | undefined, debtKey: string) => void;
-  deleteCategory: (id: string) => void;
+  /** Removes a category. Everything in it (past spending, bills, goals) moves to `moveTo`, or to Uncategorized. */
+  deleteCategory: (id: string, moveTo?: string) => void;
   saveAccount: (a: Omit<Account, 'id'> & { id?: string }) => void;
-  deleteAccount: (id: string) => void;
+  /** Removes an account. Its bills and paychecks move to `moveTo`; without one they're paused until you pick a new account. */
+  deleteAccount: (id: string, moveTo?: MoneyRef) => void;
   /** reanchor: the value was typed in just now (default). False keeps the old anchor so past transfers still count. */
   saveWorthItem: (i: Omit<WorthItem, 'id' | 'updated' | 'updatedAt'> & { id?: string; reanchor?: boolean }) => void;
   saveTransfer: (t: Omit<Transfer, 'id' | 'createdAt'> & { id?: string }) => void;
@@ -171,7 +174,15 @@ export const useStore = create<State>()(
           return { txns: upsert(s.txns, linkDebt(s, full, old)) };
         }),
       deleteTxn: (id) => set((s) => ({ txns: s.txns.filter((t) => t.id !== id) })),
-      saveCategory: (c) => set((s) => ({ categories: upsert(s.categories, c) })),
+      saveCategory: (c) =>
+        set((s) => {
+          // A new amount counts from this month on; earlier months keep the one they had.
+          const old = c.id ? s.categories.find((x) => x.id === c.id) : undefined;
+          const through = shiftMonth(monthKey(new Date()), -1);
+          const past = old?.past ?? [];
+          const changed = !!old && (old.budget > 0 || past.length > 0) && Math.abs(old.budget - c.budget) >= 0.005 && !past.some((p) => p.through === through) && s.txns.some((t) => t.date.slice(0, 7) <= through);
+          return { categories: upsert(s.categories, changed ? { ...c, past: [...past, { through, budget: old!.budget }] } : c) };
+        }),
       linkCategory: (catId, debtKey) =>
         set((s) => ({
           categories: s.categories.map((c) => {
@@ -180,12 +191,13 @@ export const useStore = create<State>()(
             return { ...c, debtKeys: keys.length ? keys : undefined, debtKey: undefined };
           }),
         })),
-      deleteCategory: (id) => set((s) => ({ categories: s.categories.filter((c) => c.id !== id) })),
+      deleteCategory: (id, moveTo) => set((s) => moveCategory(s, id, moveTo)),
       saveAccount: (a) => set((s) => ({ accounts: upsert(s.accounts, a) })),
-      deleteAccount: (id) =>
+      deleteAccount: (id, moveTo) =>
         set((s) => {
           const accounts = s.accounts.filter((a) => a.id !== id);
-          return { accounts, recurring: pruneOrphans(s.recurring, accounts, s.worthItems) };
+          const moved = moveTo ? replacePlace(s.recurring, { type: 'account', id }, moveTo) : s.recurring;
+          return { accounts, recurring: pauseWithoutPlace(pruneOrphans(moved, accounts, s.worthItems), accounts, s.worthItems) };
         }),
       saveWorthItem: ({ reanchor = true, ...i }) =>
         set((s) => {
@@ -200,7 +212,11 @@ export const useStore = create<State>()(
           return { transfers: upsert(s.transfers, { ...t, createdAt: old?.createdAt ?? Date.now() }) };
         }),
       deleteTransfer: (id) => set((s) => ({ transfers: s.transfers.filter((t) => t.id !== id) })),
-      saveRecurring: (r) => set((s) => ({ recurring: upsert(s.recurring, r) })),
+      saveRecurring: (r) =>
+        set((s) => {
+          const old = r.id ? s.recurring.find((x) => x.id === r.id) : undefined;
+          return { recurring: upsert(s.recurring, old ? { ...r, lastDone: doneAfterChange(old, { ...old, ...r }) } : r) };
+        }),
       deleteRecurring: (id) => set((s) => ({ recurring: s.recurring.filter((r) => r.id !== id) })),
       logRecurring: (id, date, amount) =>
         set((s) => {
@@ -314,12 +330,15 @@ export const useStore = create<State>()(
           return { worthItems: s.worthItems.map((i) => (i.id === ref.id ? { ...i, value: amount, updated: today, updatedAt: now } : i)) };
         }),
       runRecurring: (today) => {
+        // Spending left in a category that was deleted (here before this fix, or on another device) counts as Uncategorized.
+        const fixed = adoptOrphans(get());
+        if (fixed) set(fixed);
         const s = get();
         let cur: Ledger = s;
         let count = 0;
         // Clean up anything left behind by a 401(k), loan or card that was deleted, and point
         // loan payments whose budget category was deleted at the category that loan belongs to now.
-        const live = repairDebtCategories(pruneOrphans(s.recurring, s.accounts, s.worthItems), s.categories);
+        const live = pauseWithoutPlace(repairDebtCategories(pruneOrphans(s.recurring, s.accounts, s.worthItems), s.categories), s.accounts, s.worthItems);
         if (live !== s.recurring) set({ recurring: live });
         const recurring = live.map((r) => {
           if (!r.auto) return r;
@@ -340,7 +359,7 @@ export const useStore = create<State>()(
       deleteWorthItem: (id) =>
         set((s) => {
           const worthItems = s.worthItems.filter((i) => i.id !== id);
-          return { worthItems, recurring: pruneOrphans(s.recurring, s.accounts, worthItems) };
+          return { worthItems, recurring: pauseWithoutPlace(pruneOrphans(s.recurring, s.accounts, worthItems), s.accounts, worthItems) };
         }),
       setRetirement: (p) => set((s) => ({ retirement: { ...s.retirement, ...p } })),
       clearSamples: () => set((s) => ({ txns: s.txns.filter((t) => !t.sample) })),
@@ -432,7 +451,7 @@ function linkDebt(s: Pick<State, 'categories' | 'accounts' | 'worthItems' | 'txn
   const others = s.txns.filter((x) => x.id !== t.id);
   const debt = getDebts(s.accounts, s.worthItems, others, s.transfers).find((d) => d.key === key);
   if (!debt) return { ...t, paysDebt: undefined, debtPrincipal: undefined };
-  const interest = Math.round(((debt.balance * debt.apr) / 1200) * 100) / 100;
+  const interest = interestDue(debt, others, t.date);
   const principal = Math.max(0, Math.min(debt.balance, Math.round((t.amount - interest) * 100) / 100));
   return { ...t, paysDebt: key, debtPrincipal: principal };
 }

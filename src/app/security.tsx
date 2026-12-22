@@ -64,9 +64,9 @@ export default function Security() {
 
         <Text style={styles.h}>Change password</Text>
         <Card>
-          <TextInput value={cur} onChangeText={setCur} placeholder="Current password" placeholderTextColor={colors.faint} secureTextEntry autoCapitalize="none" autoComplete="current-password" style={styles.input} />
-          <TextInput value={next} onChangeText={setNext} placeholder="New password (8+ characters)" placeholderTextColor={colors.faint} secureTextEntry autoCapitalize="none" autoComplete="new-password" style={[styles.input, { marginTop: 10 }]} />
-          <TextInput value={next2} onChangeText={setNext2} placeholder="New password again" placeholderTextColor={colors.faint} secureTextEntry autoCapitalize="none" autoComplete="new-password" style={[styles.input, { marginTop: 10 }]} />
+          <TextInput value={cur} onChangeText={setCur} placeholder="Current password" placeholderTextColor={colors.hint} secureTextEntry autoCapitalize="none" autoComplete="current-password" style={styles.input} />
+          <TextInput value={next} onChangeText={setNext} placeholder="New password (8+ characters)" placeholderTextColor={colors.hint} secureTextEntry autoCapitalize="none" autoComplete="new-password" style={[styles.input, { marginTop: 10 }]} />
+          <TextInput value={next2} onChangeText={setNext2} placeholder="New password again" placeholderTextColor={colors.hint} secureTextEntry autoCapitalize="none" autoComplete="new-password" style={[styles.input, { marginTop: 10 }]} />
           {pwMsg ? <Text style={[styles.msg, { color: pwMsg.ok ? colors.good : colors.bad }]}>{pwMsg.text}</Text> : null}
           <Button label={busy ? 'Saving…' : 'Change password'} onPress={busy ? () => {} : onChange} style={{ marginTop: 14 }} />
         </Card>
@@ -74,7 +74,7 @@ export default function Security() {
         <Text style={styles.h}>Delete account</Text>
         <Card>
           <Text style={styles.body}>Permanently deletes your account and everything in it from all your devices. Save a backup first (You → Save backup file) if you might want your data later.</Text>
-          <TextInput value={delPw} onChangeText={setDelPw} placeholder="Your password" placeholderTextColor={colors.faint} secureTextEntry autoCapitalize="none" style={[styles.input, { marginTop: 12 }]} />
+          <TextInput value={delPw} onChangeText={setDelPw} placeholder="Your password" placeholderTextColor={colors.hint} secureTextEntry autoCapitalize="none" style={[styles.input, { marginTop: 12 }]} />
           {delMsg ? <Text style={[styles.msg, { color: colors.bad }]}>{delMsg}</Text> : null}
           <Button label="Delete my account" kind="danger" onPress={onDelete} style={{ marginTop: 14 }} />
         </Card>

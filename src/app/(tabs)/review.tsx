@@ -6,7 +6,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, LinearGradient as SvgGrad, Path, Stop } from 'react-native-svg';
 import { Icon } from '../../components/Icon';
-import { Ring, Tap } from '../../components/ui';
+import { Ring, Tap, FitText } from '../../components/ui';
 import { money, monthKey, monthLabel, shiftMonth, shortDate } from '../../lib/format';
 import { firstMonth, monthReview } from '../../lib/review';
 import { useStore } from '../../lib/store';
@@ -148,9 +148,9 @@ function ReviewTab() {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.sumEyebrow}>{kept ? (s.isCurrent ? '🎉 Left over so far' : '🎉 You kept') : '⚠️ You overspent by'}</Text>
-                  <Text style={styles.sumBig} numberOfLines={1} adjustsFontSizeToFit>
+                  <FitText style={styles.sumBig}>
                     {money(Math.abs(s.leftOver))}
-                  </Text>
+                  </FitText>
                 </View>
                 {s.income > 0 && (
                   <Ring pct={keptPct} size={84} stroke={9} track="rgba(255,255,255,0.22)" from="#FFFFFF" to={tc('#D7FBE8')}>
@@ -181,21 +181,21 @@ function ReviewTab() {
             <View nativeID="g-rev-stats" style={styles.stats}>
               <View style={styles.stat}>
                 <Text style={styles.statLabel}>📈 Net worth</Text>
-                <Text style={[styles.statVal, worth && { color: worth.netChange >= 0 ? colors.good : colors.bad }]} numberOfLines={1} adjustsFontSizeToFit>
+                <FitText style={[styles.statVal, worth && { color: worth.netChange >= 0 ? colors.good : colors.bad }]}>
                   {worth ? signed(worth.netChange) : '—'}
-                </Text>
+                </FitText>
               </View>
               <View style={styles.stat}>
                 <Text style={styles.statLabel}>💳 Debt</Text>
-                <Text style={[styles.statVal, worth && { color: worth.debtChange <= 0 ? colors.good : colors.bad }]} numberOfLines={1} adjustsFontSizeToFit>
+                <FitText style={[styles.statVal, worth && { color: worth.debtChange <= 0 ? colors.good : colors.bad }]}>
                   {worth ? signed(worth.debtChange) : '—'}
-                </Text>
+                </FitText>
               </View>
               <View style={styles.stat}>
                 <Text style={styles.statLabel}>🐷 Saved</Text>
-                <Text style={[styles.statVal, { color: C.saved }]} numberOfLines={1} adjustsFontSizeToFit>
+                <FitText style={[styles.statVal, { color: C.saved }]}>
                   {money(r.saved)}
-                </Text>
+                </FitText>
               </View>
             </View>
 

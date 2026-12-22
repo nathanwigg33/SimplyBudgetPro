@@ -15,7 +15,7 @@ import { useWide } from '../../lib/layout';
 import { GoalCard } from '../../components/GoalCard';
 import { Icon } from '../../components/Icon';
 import { DueList, RecurringRow } from '../../components/RecurringBits';
-import { Bar, Card, EmojiBadge, Pill, Ring, SectionTitle, Tap } from '../../components/ui';
+import { Bar, Card, EmojiBadge, Pill, Ring, SectionTitle, Tap, FitText } from '../../components/ui';
 import { nextDate } from '../../lib/recurring';
 import { greeting, money, shortDate, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
@@ -71,7 +71,7 @@ export default function Home() {
     const v = s.byType.variable;
     const pace = v.budget > 0 ? v.actual / v.budget : 0;
     const elapsed = s.daysInMonth ? s.daysSoFar / s.daysInMonth : 0;
-    if (s.isCurrent && pace > elapsed + 0.15) mood = { text: 'Everyday spending is running fast', color: colors.warn, bg: colors.warnBg };
+    if (s.isCurrent && pace > elapsed + 0.15) mood = { text: 'Everyday spending is running fast', color: colors.warnInk, bg: colors.warnBg };
     else if (s.isPast) mood = s.leftInBudget >= 0 ? { text: 'Finished under budget 🎉', color: colors.good, bg: colors.goodBg } : mood;
   }
 
@@ -82,38 +82,38 @@ export default function Home() {
       <View style={styles.trio}>
         <Card style={styles.mini}>
           <Text style={styles.miniLabel}>💰 Income</Text>
-          <Text style={styles.miniVal} adjustsFontSizeToFit numberOfLines={1}>
+          <FitText style={styles.miniVal}>
             {money(s.income)}
-          </Text>
+          </FitText>
           <Text style={styles.miniSub}>so far</Text>
           <View style={styles.planLine} />
-          <Text style={styles.planVal} adjustsFontSizeToFit numberOfLines={1}>
+          <FitText style={styles.planVal}>
             {money(s.incomeBudget)}
-          </Text>
+          </FitText>
           <Text style={styles.miniSub}>planned</Text>
         </Card>
         <Card style={styles.mini}>
           <Text style={styles.miniLabel}>🧾 Spent</Text>
-          <Text style={styles.miniVal} adjustsFontSizeToFit numberOfLines={1}>
+          <FitText style={styles.miniVal}>
             {money(s.spent)}
-          </Text>
+          </FitText>
           <Text style={styles.miniSub}>so far</Text>
           <View style={styles.planLine} />
-          <Text style={styles.planVal} adjustsFontSizeToFit numberOfLines={1}>
+          <FitText style={styles.planVal}>
             {money(s.outBudget)}
-          </Text>
+          </FitText>
           <Text style={styles.miniSub}>planned</Text>
         </Card>
         <Card style={[styles.mini, { backgroundColor: plannedLeft < 0 ? colors.badBg : colors.goodBg }]}>
           <Text style={styles.miniLabel}>🏆 Left over</Text>
-          <Text style={[styles.miniVal, { color: s.leftOver < 0 ? colors.bad : colors.good }]} adjustsFontSizeToFit numberOfLines={1}>
+          <FitText style={[styles.miniVal, { color: s.leftOver < 0 ? colors.bad : colors.good }]}>
             {money(s.leftOver)}
-          </Text>
+          </FitText>
           <Text style={styles.miniSub}>so far</Text>
           <View style={styles.planLine} />
-          <Text style={[styles.planVal, { color: plannedLeft < 0 ? colors.bad : colors.good }]} adjustsFontSizeToFit numberOfLines={1}>
+          <FitText style={[styles.planVal, { color: plannedLeft < 0 ? colors.bad : colors.good }]}>
             {money(plannedLeft)}
-          </Text>
+          </FitText>
           <Text style={styles.miniSub}>planned</Text>
         </Card>
       </View>
@@ -123,7 +123,7 @@ export default function Home() {
 
       <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingHorizontal: 4 }}>
         <Pill label={mood.text} color={mood.color} bg={mood.bg} />
-        {s.daysSoFar > 0 && <Text style={styles.avg}>  Avg {money(s.avgPerDay)}/day so far</Text>}
+        {s.daysSoFar > 0 && s.avgPerDay > 0 && <Text style={[styles.avg, { flexShrink: 1 }]}>  Everyday avg {money(s.avgPerDay)}/day</Text>}
       </View>
 
       <PlanBanner />
@@ -340,18 +340,18 @@ export default function Home() {
         </View>
 
         <View style={styles.heroRow}>
-          <View style={{ flex: 1 }}>
-            <View nativeID="tour-left" style={{ alignSelf: 'flex-start' }}>
+          <View style={{ flex: 1, minWidth: 0, marginRight: 14 }}>
+            <View nativeID="tour-left" style={{ alignSelf: 'flex-start', maxWidth: '100%' }}>
             <Text style={styles.heroLabel}>{heroLabel}</Text>
-            <Text style={[styles.heroBig, over && { color: OVER_RED }]} adjustsFontSizeToFit numberOfLines={1}>
+            <FitText style={[styles.heroBig, over && { color: OVER_RED }]}>
               {money(Math.abs(s.leftInBudget))}
-            </Text>
+            </FitText>
             <Text style={styles.heroSub}>of {money(s.outBudget)} budgeted</Text>
             </View>
-            {s.isCurrent && s.daysLeft > 0 && (
+            {s.isCurrent && s.daysLeft > 0 && s.byType.variable.budget > 0 && (
               <View nativeID="tour-perday" style={styles.safe}>
                 <Text style={styles.safeBig}>{money(s.safePerDay)}/day</Text>
-                <Text style={styles.safeSub}>safe to spend · {s.daysLeft} days left</Text>
+                <Text style={styles.safeSub}>safe to spend · {s.daysLeft} {s.daysLeft === 1 ? 'day' : 'days'} left</Text>
               </View>
             )}
           </View>
@@ -415,7 +415,7 @@ const styles = StyleSheet.create({
   ringSub: { color: 'rgba(255,255,255,0.75)', fontSize: 12, fontWeight: '600', marginTop: -2 },
   body: { paddingHorizontal: 20, marginTop: -18 },
   trio: { flexDirection: 'row', gap: 10 },
-  mini: { flex: 1, padding: 14, borderRadius: 20 },
+  mini: { flex: 1, minWidth: 0, padding: 14, borderRadius: 20 },
   miniLabel: { fontSize: 12, color: colors.sub, fontWeight: '600' },
   miniVal: { fontSize: 19, fontWeight: '800', color: colors.ink, marginTop: 6, letterSpacing: -0.4 },
   miniSub: { fontSize: 11, color: colors.faint, marginTop: 2, fontWeight: '500' },

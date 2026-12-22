@@ -1,7 +1,7 @@
 import { GuideButton } from '../../components/GuideButton';
 import { useFirstVisitGuide } from '../../lib/tour';
 import { router } from 'expo-router';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
@@ -15,6 +15,28 @@ import { Freq } from '../../lib/types';
 import { withPro } from '../../components/ProLock';
 
 const PER_MONTH: Record<Freq, number> = { monthly: 1, twiceMonthly: 2, biweekly: 26 / 12, weekly: 52 / 12, yearly: 1 / 12 };
+
+/** A small number box that keeps exactly what's being typed ("6." on the way to 6.5) until you leave it. */
+function PlanInput({ label, value, onValue, max }: { label: string; value: string; onValue: (t: string) => void; max: number }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <TextInput
+      value={typed ?? value}
+      onChangeText={(t) => {
+        const c = t.replace(',', '.').replace(/[^0-9.]/g, '').replace(/(\..*)\./g, '$1');
+        setTyped(c);
+        onValue(c);
+      }}
+      onBlur={() => setTyped(null)}
+      keyboardType="decimal-pad"
+      placeholder="—"
+      placeholderTextColor={colors.hint}
+      maxLength={max}
+      accessibilityLabel={label}
+      style={styles.planInput}
+    />
+  );
+}
 
 /** Everything retirement: total, estimate, this year's contributions, IRS limits, and each account. */
 function RetirementTab() {
@@ -103,7 +125,7 @@ function RetirementTab() {
               ).map(([l, v, on, max]) => (
                 <View key={l} style={styles.planField}>
                   <Text style={styles.planLabel}>{l}</Text>
-                  <TextInput value={v} onChangeText={on} keyboardType="decimal-pad" placeholder="—" placeholderTextColor={colors.faint} maxLength={max} style={styles.planInput} />
+                  <PlanInput label={l} value={v} onValue={on} max={max} />
                 </View>
               ))}
             </View>

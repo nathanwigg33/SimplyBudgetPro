@@ -170,10 +170,10 @@ function AssetEditor() {
         )}
 
         <Text style={styles.label}>Name</Text>
-        <TextInput value={name} onChangeText={setName} placeholder={NAME_HINTS[group]} placeholderTextColor={colors.faint} style={styles.input} />
+        <TextInput value={name} onChangeText={setName} placeholder={NAME_HINTS[group]} placeholderTextColor={colors.hint} style={styles.input} />
 
         <Text style={styles.label}>{owe ? 'Amount you owe' : group === 'property' || group === 'vehicle' || group === 'otherAsset' ? 'What it’s worth today' : 'Current balance'}</Text>
-        <TextInput value={value} onChangeText={setValue} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.faint} style={styles.input} />
+        <TextInput value={value} onChangeText={setValue} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.hint} style={styles.input} />
         {(group === 'property' || group === 'vehicle') && (
           <Text style={styles.help}>
             {group === 'property'
@@ -202,11 +202,11 @@ function AssetEditor() {
             <Text style={[styles.help, { marginTop: -4, marginBottom: 8 }]}>
               Only used for your retirement estimate. It doesn’t add to the balance. To add it every payday, use automatic contributions.
             </Text>
-            <TextInput value={you} onChangeText={setYou} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.faint} style={styles.input} />
+            <TextInput value={you} onChangeText={setYou} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.hint} style={styles.input} />
             {(rk === '401k' || rk === 'roth401k' || rk === '403b' || rk === 'hsa') && (
               <>
                 <Text style={styles.label}>Employer adds each month (optional)</Text>
-                <TextInput value={employer} onChangeText={setEmployer} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.faint} style={styles.input} />
+                <TextInput value={employer} onChangeText={setEmployer} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.hint} style={styles.input} />
                 <Text style={styles.help}>Your pay stub usually shows the employer match in dollars.</Text>
               </>
             )}
@@ -217,11 +217,11 @@ function AssetEditor() {
           <View style={{ flexDirection: 'row', gap: 10 }}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>Interest rate</Text>
-              <TextInput value={rate} onChangeText={setRate} keyboardType="decimal-pad" placeholder="e.g. 6.5%" placeholderTextColor={colors.faint} style={styles.input} />
+              <TextInput value={rate} onChangeText={setRate} keyboardType="decimal-pad" placeholder="e.g. 6.5%" placeholderTextColor={colors.hint} style={styles.input} />
             </View>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>Monthly payment</Text>
-              <TextInput value={payment} onChangeText={setPayment} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.faint} style={styles.input} />
+              <TextInput value={payment} onChangeText={setPayment} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.hint} style={styles.input} />
             </View>
           </View>
         )}

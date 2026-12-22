@@ -28,8 +28,38 @@ export function estimateMin(balance: number, apr: number) {
   return Math.max(25, Math.round(Math.max(balance * 0.02, (balance * apr) / 1200 + balance * 0.01)));
 }
 
+/** Usual length of each kind of loan, in months, for guessing a payment that hasn't been entered. */
+const TERM: Partial<Record<WorthItem['group'], number>> = { mortgage: 360, autoLoan: 60, studentLoan: 120, personalLoan: 48, medical: 24, otherDebt: 60 };
+
+/** Payment used for a loan when none is saved: what would pay off today's balance over that loan's usual length. */
+export function estimateLoanPayment(balance: number, apr: number, group: WorthItem['group']) {
+  const n = TERM[group] ?? 60;
+  const r = apr / 1200;
+  return Math.max(1, Math.round(r > 0 ? (balance * r) / (1 - Math.pow(1 + r, -n)) : balance / n));
+}
+
+/** What an automatic payment pays toward a debt each month (undefined: none, or it depends on the balance). */
+function autoPerMonth(recurring: Recurring[] | undefined, key: string) {
+  const r = recurring?.find((x) => x.payDebt === key && !x.paused && (!x.payMode || x.payMode === 'fixed'));
+  const times: Record<Recurring['freq'], number> = { weekly: 52 / 12, biweekly: 26 / 12, twiceMonthly: 2, monthly: 1, yearly: 1 / 12 };
+  return r && r.amount > 0 ? Math.round(r.amount * times[r.freq] * 100) / 100 : undefined;
+}
+
+/**
+ * Interest a payment covers: one month's worth on what's owed, less any already covered by other
+ * payments in the same month (so paying twice a month isn't charged two months of interest).
+ */
+export function interestDue(debt: Pick<Debt, 'key' | 'balance' | 'apr'>, txns: Txn[], date: string, exceptId?: string) {
+  const month = date.slice(0, 7);
+  const covered = txns.reduce(
+    (a, t) => (t.paysDebt === debt.key && t.id !== exceptId && t.direction === 'out' && t.debtPrincipal !== undefined && t.date.startsWith(month) ? a + Math.max(0, t.amount - t.debtPrincipal) : a),
+    0,
+  );
+  return Math.max(0, Math.round(((debt.balance * debt.apr) / 1200 - covered) * 100) / 100);
+}
+
 /** Every debt in the app: credit card budget accounts plus loans and cards added on the Worth tab. */
-export function getDebts(accounts: Account[], items: WorthItem[], txns: Txn[], transfers: Transfer[]): Debt[] {
+export function getDebts(accounts: Account[], items: WorthItem[], txns: Txn[], transfers: Transfer[], recurring?: Recurring[]): Debt[] {
   const list: Omit<Debt, 'color'>[] = [];
   for (const a of accounts) {
     if (a.kind !== 'credit' || typeof a.balance !== 'number') continue;
@@ -57,17 +87,20 @@ export function getDebts(accounts: Account[], items: WorthItem[], txns: Txn[], t
     const card = i.group === 'creditCard';
     const apr = i.rate ?? (card ? EST_CARD_APR : 7);
     const m = groupMeta(i.group);
+    const key = refKey({ type: 'item', id: i.id });
+    // The payment you entered, else what your automatic payment pays, else an estimate.
+    const known = i.payment ?? autoPerMonth(recurring, key);
     list.push({
-      key: refKey({ type: 'item', id: i.id }),
+      key,
       ref: { type: 'item', id: i.id },
       name: i.name,
       emoji: m.emoji,
       kind: card ? 'Credit card' : m.label,
       balance,
       apr,
-      min: i.payment ?? estimateMin(balance, apr),
+      min: known ?? (card ? estimateMin(balance, apr) : estimateLoanPayment(balance, apr, i.group)),
       aprEstimated: i.rate === undefined,
-      minEstimated: i.payment === undefined,
+      minEstimated: known === undefined,
       dueDay: i.dueDay,
       origAmount: i.origAmount,
       origDate: i.origDate,

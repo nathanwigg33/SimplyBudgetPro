@@ -53,7 +53,7 @@ export function GoalCard({ g, compact }: { g: Goal; compact?: boolean }) {
       <View style={styles.track}>
         <View style={{ width: `${st.pct * 100}%`, height: '100%', borderRadius: 5, backgroundColor: st.done ? colors.good : c }} />
       </View>
-      {!compact && <Text style={[styles.line, st.behind && { color: colors.warn }]}>{goalLine(g, st, autoMonthly)}</Text>}
+      {!compact && <Text style={[styles.line, st.behind && { color: colors.warnInk }]}>{goalLine(g, st, autoMonthly)}</Text>}
     </Tap>
   );
 }
@@ -79,7 +79,7 @@ export function GoalTile({ g }: { g: Goal }) {
   const chip = st.done
     ? { text: '🎉 Done', fg: colors.good, bg: colors.goodBg }
     : st.behind
-      ? { text: 'Behind', fg: colors.warn, bg: colors.warnBg }
+      ? { text: 'Behind', fg: colors.warnInk, bg: colors.warnBg }
       : autoMonthly > 0
         ? { text: 'On track', fg: colors.good, bg: colors.goodBg }
         : g.by

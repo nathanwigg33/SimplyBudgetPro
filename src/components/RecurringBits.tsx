@@ -97,7 +97,7 @@ export function DueList({ heading }: { heading?: boolean }) {
               // A loan or card already paid by hand this month: say so, so it isn't paid twice.
               const p = paidByHand(r, date);
               return p ? (
-                <Text style={[styles.sub, { color: colors.warn, fontWeight: '700' }]}>
+                <Text style={[styles.sub, { color: colors.warnInk, fontWeight: '700' }]}>
                   You paid {money(p.amount, { cents: true })} on {whenText(p.date)}. Tap Skip if that was this one.
                 </Text>
               ) : null;

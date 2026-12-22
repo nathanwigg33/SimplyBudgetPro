@@ -8,7 +8,7 @@ import { Button, Chip, confirmAction, Tap, tap } from '../components/ui';
 import { fromISO, money, shortDate, toISO } from '../lib/format';
 import { useStore } from '../lib/store';
 import { colors } from '../lib/theme';
-import { getDebts } from '../lib/debt';
+import { getDebts, interestDue } from '../lib/debt';
 import { kindLabel, MoneyOption, moneyOptions, refKey, sourcesFor, targetsFor } from '../lib/transfers';
 import { TransferKind } from '../lib/types';
 
@@ -69,8 +69,8 @@ export default function TransferScreen() {
   // Paying by hand in a month the automatic payment covers: this month's payment, or an extra one?
   const guard = !existing && kind !== 'move' && to ? monthAutopay(recurring, to.key, date, loggedIds) : undefined;
   // Counted as spending, the month's interest comes out first (same as the real payment does).
-  const apr = asSpending && to ? (getDebts(accounts, items, txns, transfers).find((d) => d.key === to.key)?.apr ?? 0) : 0;
-  const interest = asSpending && to ? Math.round(((to.value * apr) / 1200) * 100) / 100 : 0;
+  const debt = asSpending && to ? getDebts(accounts, items, txns, transfers).find((d) => d.key === to.key) : undefined;
+  const interest = debt && to ? interestDue({ ...debt, balance: to.value }, txns, date) : 0;
   const typed = num(amt);
   // "New balance": what you paid is the drop in the balance, plus this month's interest when it counts as spending.
   const amount = typed === undefined ? undefined : mode === 'left' && to ? Math.round((to.value - typed + interest) * 100) / 100 : typed;
@@ -216,7 +216,7 @@ export default function TransferScreen() {
           </View>
         )}
         <Text style={styles.label}>{!debtTarget ? 'Amount' : mode === 'paid' ? 'How much did you pay?' : `What do you owe now${to ? ` on ${to.name}` : ''}?`}</Text>
-        <TextInput value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.faint} style={styles.amount} />
+        <TextInput value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.hint} style={styles.amount} />
         {debtTarget && to && to.value > 0 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 }}>
             <Chip
@@ -338,7 +338,7 @@ const styles = StyleSheet.create({
   pRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6, gap: 10 },
   pName: { flex: 1, fontSize: 14, fontWeight: '600', color: colors.ink },
   pVal: { fontSize: 14, color: colors.sub },
-  warn: { fontSize: 13, color: colors.warn, fontWeight: '600', marginTop: 8, lineHeight: 18 },
+  warn: { fontSize: 13, color: colors.warnInk, fontWeight: '600', marginTop: 8, lineHeight: 18 },
   previewNote: { fontSize: 12, color: colors.faint, marginTop: 8 },
   stepper: { flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderRadius: 999, borderWidth: 1, borderColor: colors.line, marginBottom: 8, paddingHorizontal: 4 },
   stepBtn: { width: 30, height: 36, alignItems: 'center', justifyContent: 'center' },

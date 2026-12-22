@@ -61,7 +61,7 @@ function GoalMove() {
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 50 }} keyboardShouldPersistTaps="handled">
         <Text style={styles.label}>How much?</Text>
-        <TextInput value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.faint} style={styles.amount} autoFocus accessibilityLabel="Amount" />
+        <TextInput value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.hint} style={styles.amount} autoFocus accessibilityLabel="Amount" />
         {move === 'in' && g.target > saved && (
           <View style={styles.wrap}>
             <Chip label={`The rest · ${money(g.target - saved, { cents: true })}`} active={false} onPress={() => setAmt((Math.round((g.target - saved) * 100) / 100).toFixed(2))} color={colors.ink} />

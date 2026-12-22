@@ -242,7 +242,7 @@ export function buildMonth(s: Ledger, month: string, today: string, balanceAccou
   }
 
   // ---- Card and loan due dates with no automatic payment ----
-  const debts = getDebts(s.accounts, s.worthItems, s.txns, s.transfers);
+  const debts = getDebts(s.accounts, s.worthItems, s.txns, s.transfers, s.recurring);
   for (const debt of debts) {
     if (!debt.dueDay || recurring.some((r) => r.payDebt === debt.key)) continue;
     const due = `${month}-${String(Math.min(debt.dueDay, last)).padStart(2, '0')}`;

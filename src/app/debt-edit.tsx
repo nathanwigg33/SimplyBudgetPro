@@ -68,7 +68,7 @@ function DebtEdit() {
           onChangeText={setOwed}
           keyboardType="decimal-pad"
           placeholder="$0.00"
-          placeholderTextColor={colors.faint}
+          placeholderTextColor={colors.hint}
           style={[styles.input, styles.owedInput]}
         />
         <Text style={styles.help}>
@@ -83,7 +83,7 @@ function DebtEdit() {
           onChangeText={setOrig}
           keyboardType="decimal-pad"
           placeholder={card ? 'e.g. the balance when you started paying it down' : 'e.g. $24,000'}
-          placeholderTextColor={colors.faint}
+          placeholderTextColor={colors.hint}
           style={styles.input}
         />
         <Text style={styles.sublabel}>When did it start?</Text>
@@ -104,7 +104,7 @@ function DebtEdit() {
         )}
 
         <Text style={styles.label}>Interest rate (APR)</Text>
-        <TextInput value={apr} onChangeText={setApr} keyboardType="decimal-pad" placeholder={card ? 'e.g. 24.99%' : 'e.g. 6.5%'} placeholderTextColor={colors.faint} style={styles.input} />
+        <TextInput value={apr} onChangeText={setApr} keyboardType="decimal-pad" placeholder={card ? 'e.g. 24.99%' : 'e.g. 6.5%'} placeholderTextColor={colors.hint} style={styles.input} />
         {a !== undefined && a > 0 && (
           <Text style={styles.help}>That’s about {money(((owedChanged ? owedVal! : debt.balance) * a) / 1200, { cents: true })} in interest this month.</Text>
         )}
@@ -114,8 +114,8 @@ function DebtEdit() {
           value={min}
           onChangeText={setMin}
           keyboardType="decimal-pad"
-          placeholder={`e.g. ${money(estimateMin(debt.balance, a ?? debt.apr))}`}
-          placeholderTextColor={colors.faint}
+          placeholder={`e.g. ${money(card ? estimateMin(debt.balance, a ?? debt.apr) : debt.min)}`}
+          placeholderTextColor={colors.hint}
           style={styles.input}
         />
         {a !== undefined && m !== undefined && m > 0 && m <= ((owedChanged ? owedVal! : debt.balance) * a) / 1200 && (

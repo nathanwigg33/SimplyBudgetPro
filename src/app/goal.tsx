@@ -89,7 +89,7 @@ function GoalBody({ g }: { g: Goal }) {
             of {money(g.target)}
             {g.by ? ` by ${fromISO(g.by).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}` : ''}
           </Text>
-          <Text style={[styles.line, st.behind && { color: colors.warn }]}>{goalLine(g, st, autoMonthly)}</Text>
+          <Text style={[styles.line, st.behind && { color: colors.warnInk }]}>{goalLine(g, st, autoMonthly)}</Text>
         </View>
 
         <View style={styles.btns}>

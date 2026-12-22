@@ -7,6 +7,7 @@ import { api, ApiError } from './api';
 import { docsEqual, merge, SyncDoc } from './merge';
 import { toISO } from './format';
 import { useStore } from './store';
+import { adoptOrphans } from './cleanup';
 
 // ---------- who is signed in ----------
 
@@ -100,7 +101,8 @@ const token = () => useAuth.getState().token;
 function fail(e: unknown) {
   if (e instanceof ApiError && e.status === 401) {
     // Session ended (signed out elsewhere or password changed): back to sign-in.
-    void signOut({ skipServer: true });
+    // Anything not saved yet is kept aside and added back when this account signs in here again.
+    void signOut({ skipServer: true, keepUnsaved: true });
     return;
   }
   const offline = e instanceof ApiError && e.status === 0;
@@ -112,6 +114,48 @@ export function schedulePush(ms = 1200) {
   if (!running) return;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(() => void push(), ms);
+}
+
+/** Changes made here that haven't reached the account yet. */
+export function hasUnsaved() {
+  if (!running || !canEdit()) return false;
+  const doc = docOf();
+  return meta.base ? !docsEqual(doc, meta.base) : doc.onboarded;
+}
+
+/** Saves everything now. False if some of it couldn't be saved (no internet). */
+async function flush(): Promise<boolean> {
+  if (pushTimer) clearTimeout(pushTimer);
+  for (let i = 0; i < 40 && hasUnsaved(); i++) {
+    if (pushing) {
+      await new Promise((r) => setTimeout(r, 250)); // a save is already on its way
+      continue;
+    }
+    await push();
+    const st = useSync.getState().status;
+    if (st === 'offline' || st === 'error') break;
+  }
+  return !hasUnsaved();
+}
+
+// Unsaved changes set aside when a session ends by itself, so signing back in picks them up.
+const STASH_KEY = 'simplybudgetpro-unsaved';
+async function stashUnsaved() {
+  if (!hasUnsaved()) return;
+  await AsyncStorage.setItem(STASH_KEY, JSON.stringify({ meta, doc: docOf() })).catch(() => {});
+}
+async function restoreUnsaved(email: string) {
+  try {
+    const raw = await AsyncStorage.getItem(STASH_KEY);
+    const st = raw ? (JSON.parse(raw) as { meta: Meta; doc: SyncDoc }) : null;
+    if (!st || st.meta.email !== email || !st.meta.base) return;
+    meta = st.meta;
+    apply(st.doc); // the first download folds these into whatever the account has now
+    await saveMeta();
+    await AsyncStorage.removeItem(STASH_KEY);
+  } catch {
+    // nothing usable kept
+  }
 }
 
 async function push() {
@@ -185,6 +229,10 @@ export async function pull() {
   // already logged isn't logged twice (ids are also fixed per date, as a backstop).
   // (Bills and paychecks are a Pro feature, so Basic doesn't log them.)
   void refreshPlan();
+  if (running && canEdit()) {
+    const fixed = adoptOrphans(useStore.getState());
+    if (fixed) useStore.setState(fixed);
+  }
   if (running && isPro()) useStore.getState().runRecurring(toISO(new Date()));
   schedulePush(300); // send anything changed here (including edits made while offline)
 }
@@ -194,6 +242,7 @@ export async function startSync() {
   if (running || !t || !email) return;
   running = true;
   await loadMeta(email);
+  await restoreUnsaved(email);
   await pull();
   useSync.setState({ ready: true });
 
@@ -249,19 +298,24 @@ export async function resetPassword(resetToken: string, password: string) {
   await startSync();
 }
 
-/** Signs out and clears this device so the next person doesn't see the budget. */
-export async function signOut(opts: { skipServer?: boolean } = {}) {
+/**
+ * Signs out and clears this device so the next person doesn't see the budget.
+ * Returns false (and stays signed in) when recent changes couldn't be saved first, unless `force`.
+ */
+export async function signOut(opts: { skipServer?: boolean; force?: boolean; keepUnsaved?: boolean } = {}): Promise<boolean> {
   const t = token();
   if (!opts.skipServer && running) {
-    if (pushTimer) clearTimeout(pushTimer);
-    await push().catch(() => {});
+    const saved = await flush().catch(() => false);
+    if (!saved && !opts.force && !opts.keepUnsaved) return false;
   }
+  if (opts.keepUnsaved) await stashUnsaved();
   stopSync();
   if (!opts.skipServer && t) await api('/api/logout', { method: 'POST', token: t }).catch(() => {});
   useAuth.setState({ token: null, email: null });
   meta = { email: null, rev: 0, base: null };
   await AsyncStorage.removeItem(META_KEY).catch(() => {});
   useStore.getState().resetAll();
+  return true;
 }
 
 export async function changePassword(current: string, next: string) {

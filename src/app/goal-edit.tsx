@@ -161,7 +161,7 @@ function GoalEdit() {
           <View style={[styles.bigEmoji, { backgroundColor: tc(color) + '22' }]}>
             <Text style={{ fontSize: 30 }}>{emoji}</Text>
           </View>
-          <TextInput value={name} onChangeText={setName} placeholder="e.g. Emergency fund" placeholderTextColor={colors.faint} style={[styles.input, { flex: 1 }]} accessibilityLabel="Goal name" />
+          <TextInput value={name} onChangeText={setName} placeholder="e.g. Emergency fund" placeholderTextColor={colors.hint} style={[styles.input, { flex: 1 }]} accessibilityLabel="Goal name" />
         </View>
         <HScroll style={{ marginTop: 12, marginHorizontal: -20, paddingHorizontal: 20, flexGrow: 0 }}>
           {GOAL_EMOJI.map((e) => (
@@ -177,7 +177,7 @@ function GoalEdit() {
         </View>
 
         <Text style={styles.label}>Goal amount</Text>
-        <TextInput value={target} onChangeText={setTarget} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.faint} style={styles.amount} accessibilityLabel="Goal amount" />
+        <TextInput value={target} onChangeText={setTarget} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.hint} style={styles.amount} accessibilityLabel="Goal amount" />
 
         <View style={styles.switchRow}>
           <View style={{ flex: 1 }}>
@@ -284,7 +284,7 @@ function GoalEdit() {
         {autoOn && (
           <>
             <Text style={styles.subLabel}>How much each time</Text>
-            <TextInput value={autoAmt} onChangeText={setAutoAmt} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.faint} style={styles.input} accessibilityLabel="Contribution amount" />
+            <TextInput value={autoAmt} onChangeText={setAutoAmt} keyboardType="decimal-pad" placeholder="$0" placeholderTextColor={colors.hint} style={styles.input} accessibilityLabel="Contribution amount" />
             <Text style={styles.subLabel}>When</Text>
             <View style={styles.wrap}>
               {paycheck && <Chip label="Every payday" active={when === 'payday'} onPress={() => setWhen('payday')} color={colors.ink} />}
@@ -301,7 +301,7 @@ function GoalEdit() {
                 <Chip key={refKey(p.ref)} label={`${p.emoji} ${p.name}`} active={fromKey === refKey(p.ref)} onPress={() => setFromKey(refKey(p.ref))} color={colors.ink} />
               ))}
             </View>
-            {autoSameAsLinked && <Text style={[styles.help, { color: colors.warn }]}>Pick the account the money comes from, not the one the goal follows.</Text>}
+            {autoSameAsLinked && <Text style={[styles.help, { color: colors.warnInk }]}>Pick the account the money comes from, not the one the goal follows.</Text>}
           </>
         )}
 
@@ -323,7 +323,7 @@ function GoalEdit() {
         )}
 
         <Button label={existing ? 'Save' : 'Create goal'} onPress={onSave} style={[{ marginTop: 22 }, !ok && { opacity: 0.4 }]} />
-        {note ? <Text style={[styles.help, { color: colors.warn, textAlign: 'center', marginTop: 12 }]}>{note}</Text> : null}
+        {note ? <Text style={[styles.help, { color: colors.warnInk, textAlign: 'center', marginTop: 12 }]}>{note}</Text> : null}
         {existing && (
           <Tap onPress={onDelete} style={{ alignItems: 'center', paddingVertical: 16 }}>
             <Text style={{ color: colors.bad, fontWeight: '700', fontSize: 15 }}>Delete goal</Text>

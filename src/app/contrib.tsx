@@ -145,14 +145,14 @@ function Contributions() {
         </Text>
 
         <Text style={styles.label}>You put in (from each paycheck)</Text>
-        <TextInput value={you} onChangeText={setYou} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.faint} style={styles.amount} />
+        <TextInput value={you} onChangeText={setYou} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.hint} style={styles.amount} />
         <Text style={styles.label}>Employer match (optional)</Text>
-        <TextInput value={match} onChangeText={setMatch} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.faint} style={styles.input} />
+        <TextInput value={match} onChangeText={setMatch} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.hint} style={styles.input} />
         <Text style={styles.help}>Your pay stub shows both, usually as “401(k)” and “Employer match” or “ER contribution”.</Text>
         {m > 0 && (
           <>
             <Text style={styles.label}>Employer yearly max (optional)</Text>
-            <TextInput value={cap} onChangeText={setCap} keyboardType="decimal-pad" placeholder="e.g. $3,000" placeholderTextColor={colors.faint} style={styles.input} />
+            <TextInput value={cap} onChangeText={setCap} keyboardType="decimal-pad" placeholder="e.g. $3,000" placeholderTextColor={colors.hint} style={styles.input} />
             <Text style={styles.help}>
               {c
                 ? `The match stops once ${money(c)} is added in a year and starts again January 1.${existing ? ` So far this year: ${money(matchSoFar)}.` : ''}`

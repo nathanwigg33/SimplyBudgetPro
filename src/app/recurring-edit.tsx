@@ -8,7 +8,7 @@ import { Button, Chip, confirmAction, Tap, tap } from '../components/ui';
 import { fromISO, money, toISO } from '../lib/format';
 import { catDebtKeys } from '../lib/debt';
 import { groupMeta } from '../lib/networth';
-import { freqLabels, occurrences, splitAmount, splitProblem } from '../lib/recurring';
+import { doneAfterChange, freqLabels, occurrences, splitAmount, splitProblem } from '../lib/recurring';
 import { useStore } from '../lib/store';
 import { accountKinds, colors, tc } from '../lib/theme';
 import { refKey } from '../lib/transfers';
@@ -110,7 +110,7 @@ function RecurringEditor() {
     split: direction === 'in' && splitOn ? parts : undefined,
     lastDone: existing?.lastDone,
   };
-  const upcoming = occurrences(draft, existing?.lastDone ?? addDays(today, -1), addDays(today, 400), 3);
+  const upcoming = occurrences(draft, doneAfterChange(existing, draft) ?? addDays(today, -1), addDays(today, 400), 3);
   const splitErr = draft.split && amount ? splitProblem(amount, draft.split) : undefined;
   const splitting = direction === 'in' && splitOn;
   // With a split, the split itself says where the money goes.
@@ -198,7 +198,7 @@ function RecurringEditor() {
         </View>
 
         <Text style={styles.label}>Name</Text>
-        <TextInput value={desc} onChangeText={setDesc} placeholder={direction === 'in' ? 'e.g. Paycheck' : 'e.g. Rent'} placeholderTextColor={colors.faint} style={styles.input} />
+        <TextInput value={desc} onChangeText={setDesc} placeholder={direction === 'in' ? 'e.g. Paycheck' : 'e.g. Rent'} placeholderTextColor={colors.hint} style={styles.input} />
         {!desc && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
             {(direction === 'in' ? ['Paycheck', 'Side income'] : ['Rent', 'Phone bill', 'Internet', 'Car insurance', 'Netflix', 'Gym']).map((n) => (
@@ -208,7 +208,7 @@ function RecurringEditor() {
         )}
 
         <Text style={styles.label}>{direction === 'in' ? 'Amount (usual take-home)' : 'Amount'}</Text>
-        <TextInput value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.faint} style={styles.amount} />
+        <TextInput value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.hint} style={styles.amount} />
 
         <Text style={styles.label}>Budget category</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -272,6 +272,7 @@ function RecurringEditor() {
         )}
 
         <Text style={styles.label}>{direction === 'in' ? 'Deposit into' : 'Paid from'}</Text>
+        {existing && !splitOn && !toRef && places.length > 0 ? <Text style={[styles.help, { color: colors.warnInk, marginBottom: 8 }]}>Its account was deleted, so it’s paused. Pick a new one, save, then resume it.</Text> : null}
         {direction === 'in' && (
           <View style={styles.switchRow}>
             <View style={{ flex: 1 }}>
@@ -320,7 +321,7 @@ function RecurringEditor() {
                       onChangeText={(t) => setPart(i, { value: num(t) ?? 0 })}
                       keyboardType="decimal-pad"
                       placeholder={p.mode === 'percent' ? '0%' : '$0'}
-                      placeholderTextColor={colors.faint}
+                      placeholderTextColor={colors.hint}
                       style={styles.partInput}
                     />
                   )}

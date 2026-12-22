@@ -6,7 +6,9 @@ export interface Category {
   id: string;
   name: string;
   type: CategoryType;
-  budget: number; // monthly
+  budget: number; // monthly, from this month on
+  /** Earlier amounts, so past months keep the budget they had: `budget` applied through month `through` (YYYY-MM), oldest first. */
+  past?: { through: string; budget: number }[];
   emoji: string;
   /** Spending in this category pays down these debts ("account:id" / "item:id"). With more than one, you pick which. */
   debtKeys?: string[];

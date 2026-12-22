@@ -98,7 +98,7 @@ export default function Setup() {
                 <View key={st} style={[styles.sumRow, k > 0 && styles.divider]}>
                   <Text style={{ fontSize: 22, width: 34 }}>{STEP_INFO[st].emoji}</Text>
                   <Text style={[styles.rowTitle, { flex: 1 }]}>{STEP_INFO[st].title}</Text>
-                  <Text style={[styles.sumState, { color: left || r === 'skipped' ? colors.warn : colors.good }]}>{left ? 'Finish later' : r === 'skipped' ? 'Skipped' : 'Done ✓'}</Text>
+                  <Text style={[styles.sumState, { color: left || r === 'skipped' ? colors.warnInk : colors.good }]}>{left ? 'Finish later' : r === 'skipped' ? 'Skipped' : 'Done ✓'}</Text>
                 </View>
               );
             })}
@@ -161,7 +161,7 @@ function Frame({ step, sub, children, onSave, onSkip, saveLabel = 'Save & contin
         {children}
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 14) }]}>
-        <Tap onPress={canSave ? onSave : undefined} style={[styles.primary, !canSave && { opacity: 0.4 }]} disabled={!canSave}>
+        <Tap once onPress={canSave ? onSave : undefined} style={[styles.primary, !canSave && { opacity: 0.4 }]} disabled={!canSave}>
           <Text style={styles.primaryText}>{saveLabel}</Text>
         </Tap>
         <Tap onPress={onSkip} style={styles.skip}>
@@ -182,7 +182,7 @@ function Field({ label, value, onChange, placeholder, money: isMoney, suffix, fl
           value={value}
           onChangeText={onChange}
           placeholder={placeholder}
-          placeholderTextColor={colors.faint}
+          placeholderTextColor={colors.hint}
           keyboardType={isMoney || suffix ? 'decimal-pad' : 'default'}
           style={styles.input}
           autoFocus={autoFocus}
@@ -341,7 +341,7 @@ function AmountsStep({ onNext }: { onNext: (saved: boolean) => void }) {
         <Field label="Take-home pay each month" value={income} onChange={setIncome} placeholder="0" money />
       </View>
       <View style={[styles.leftBar, { backgroundColor: left < -0.5 ? colors.badBg : left > 0.5 ? colors.warnBg : colors.goodBg }]}>
-        <Text style={[styles.leftText, { color: left < -0.5 ? colors.bad : left > 0.5 ? colors.warn : colors.good }]}>
+        <Text style={[styles.leftText, { color: left < -0.5 ? colors.bad : left > 0.5 ? colors.warnInk : colors.good }]}>
           {totalIn <= 0 ? `Planned ${money(planned)} a month` : left < -0.5 ? `Over by ${money(-left)}` : left > 0.5 ? `${money(left)} left to plan` : 'Every dollar has a job ✓'}
         </Text>
         <Text style={styles.leftSub}>
@@ -369,7 +369,7 @@ function AmountsStep({ onNext }: { onNext: (saved: boolean) => void }) {
                         value={vals[c.id] ?? ''}
                         onChangeText={(v) => setVals((x) => ({ ...x, [c.id]: v }))}
                         placeholder="0"
-                        placeholderTextColor={colors.faint}
+                        placeholderTextColor={colors.hint}
                         keyboardType="decimal-pad"
                         style={styles.input}
                         accessibilityLabel={`${c.name} budget`}

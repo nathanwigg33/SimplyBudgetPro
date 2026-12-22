@@ -59,7 +59,7 @@ export default function Settings() {
           : sync.lastSynced
             ? `All changes saved · ${new Date(sync.lastSynced).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
             : 'All changes saved';
-  const syncColor = sync.status === 'error' ? colors.bad : sync.status === 'offline' ? colors.warn : colors.good;
+  const syncColor = sync.status === 'error' ? colors.bad : sync.status === 'offline' ? colors.warnInk : colors.good;
 
   async function doRestore(read: () => Promise<string>) {
     setNote('');
@@ -107,7 +107,7 @@ export default function Settings() {
         </View>
         <View style={{ flex: 1, marginLeft: 14 }}>
           <Text style={styles.small}>Your name</Text>
-          <TextInput value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={colors.faint} style={styles.nameInput} />
+          <TextInput value={name} onChangeText={setName} placeholder="Your name" placeholderTextColor={colors.hint} style={styles.nameInput} />
         </View>
       </Card>
 
@@ -358,7 +358,15 @@ export default function Settings() {
           style={[styles.row, styles.divider]}
           onPress={() =>
             confirmAction('Sign out?', 'Your budget stays safe in your account. Sign back in on any device to see it.', 'Sign out', () => {
-              void signOut();
+              void signOut().then((done) => {
+                if (done) return;
+                confirmAction(
+                  'Some changes aren’t saved yet',
+                  'Your latest changes couldn’t be sent to your account, probably because there’s no internet. Stay signed in and they’ll save by themselves once you’re back online. If you sign out now, they’ll be lost.',
+                  'Sign out anyway',
+                  () => void signOut({ force: true }),
+                );
+              });
             })
           }
         >

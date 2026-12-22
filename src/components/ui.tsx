@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import React from 'react';
-import { Alert, Platform, Pressable, PressableProps, StyleProp, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import React, { useLayoutEffect, useRef } from 'react';
+import { Alert, Platform, Pressable, PressableProps, StyleProp, StyleSheet, Text, TextProps, TextStyle, View, ViewStyle } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
 import { colors, radius, shadow, tc, textOn } from '../lib/theme';
 
@@ -25,19 +25,47 @@ export function confirmAction(title: string, msg: string, ...rest: [string, () =
   ]);
 }
 
-/** Pressable that gently shrinks when touched. */
-export function Tap({ style, children, haptic = true, onPress, ...rest }: PressableProps & { style?: StyleProp<ViewStyle>; haptic?: boolean }) {
+// Buttons that save or delete ignore a second tap right after the first, so nothing is added twice.
+let lastOnce = 0; // any of them: the next screen's button can appear right under the finger
+
+/** Pressable that gently shrinks when touched. `once`: a quick double tap counts as one. */
+export function Tap({ style, children, haptic = true, once, onPress, ...rest }: PressableProps & { style?: StyleProp<ViewStyle>; haptic?: boolean; once?: boolean }) {
+  const mine = useRef(0);
   return (
     <Pressable
       {...rest}
       onPress={(e) => {
+        if (once && (Date.now() - mine.current < 800 || Date.now() - lastOnce < 300)) return;
         if (haptic) tap();
         onPress?.(e);
+        if (once) lastOnce = mine.current = Date.now(); // from when it finished, in case saving took a moment
       }}
       style={({ pressed }) => [style, pressed && { transform: [{ scale: 0.97 }], opacity: 0.9 }]}
     >
       {children as React.ReactNode}
     </Pressable>
+  );
+}
+
+/**
+ * One line of text (a dollar amount) that gets smaller to fit its space. The phone's own
+ * "shrink to fit" doesn't exist on the web, so there the text is measured and sized directly.
+ */
+export function FitText({ style, children, ...rest }: TextProps) {
+  const ref = useRef<any>(null);
+  const base = (StyleSheet.flatten(style) as TextStyle).fontSize ?? 16;
+  const fit = () => {
+    const el = ref.current as HTMLElement | null;
+    if (Platform.OS !== 'web' || !el?.style) return;
+    el.style.fontSize = `${base}px`;
+    const { scrollWidth: need, clientWidth: have } = el;
+    if (have > 0 && need > have) el.style.fontSize = `${Math.max(base * 0.4, Math.floor(((base * have) / need) * 2) / 2 - 0.5)}px`;
+  };
+  useLayoutEffect(fit);
+  return (
+    <Text {...rest} ref={ref} numberOfLines={1} adjustsFontSizeToFit onLayout={fit} style={style}>
+      {children}
+    </Text>
   );
 }
 
@@ -138,7 +166,7 @@ export function Button({ label, onPress, kind = 'primary', style }: { label: str
   const bg = kind === 'primary' ? colors.brand : kind === 'danger' ? colors.badBg : colors.track;
   const fg = kind === 'primary' ? '#fff' : kind === 'danger' ? colors.bad : colors.ink;
   return (
-    <Tap onPress={onPress} style={[styles.button, { backgroundColor: bg }, style]}>
+    <Tap once onPress={onPress} style={[styles.button, { backgroundColor: bg }, style]}>
       <Text style={[styles.buttonText, { color: fg }]}>{label}</Text>
     </Tap>
   );
@@ -149,7 +177,7 @@ const styles = StyleSheet.create({
   sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 26, marginBottom: 12, paddingHorizontal: 4 },
   section: { fontSize: 19, fontWeight: '700', color: colors.ink, letterSpacing: -0.3 },
   pill: { fontSize: 12, fontWeight: '700', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
-  chip: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, marginRight: 8, marginBottom: 8 },
+  chip: { maxWidth: 272, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, marginRight: 8, marginBottom: 8 },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.ink },
   button: { height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   buttonText: { fontSize: 16, fontWeight: '700' },

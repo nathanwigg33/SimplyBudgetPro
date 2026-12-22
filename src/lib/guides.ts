@@ -13,7 +13,7 @@ export const GUIDES: Record<GuideId, (name: string) => Step[]> = {
   home: (name) => [
     { title: `Welcome${name ? `, ${name}` : ''}! 👋`, body: `Here’s a 30-second tour of ${APP_NAME}. After this, each tab shows you how it works the first time you open it.` },
     { targets: ['tour-left'], title: 'Left to spend', body: 'How much of this month’s budget you have left. It goes down every time you log spending.' },
-    { targets: ['tour-perday'], title: 'Safe to spend per day', body: 'What you can spend each day for the rest of the month and still stay on budget.' },
+    { targets: ['tour-perday'], title: 'Safe to spend per day', body: 'What’s left of your everyday budget (like groceries, gas and fun), spread over the days left this month. Bills and savings aren’t counted, so that money stays put.' },
     { targets: ['tour-add'], title: 'Add money in or out', body: 'Tap + whenever you spend something. Switch to “Money in” to log a paycheck or other income.' },
     { targets: ['tour-tab-budget'], title: 'Budget', body: 'Every category with a progress bar, so you can see what’s spent and what’s left.' },
     { targets: ['tour-tab-activity'], title: 'Activity', body: 'Every transaction by day. Search it, filter it, or tap one to change it.' },
@@ -34,7 +34,7 @@ export const GUIDES: Record<GuideId, (name: string) => Step[]> = {
   ],
 
   budget: () => [
-    { targets: ['g-budget-month'], title: 'Pick a month', body: 'Use the arrows to look at a past month or plan the next one. Each month keeps its own spending; your category amounts carry over.' },
+    { targets: ['g-budget-month'], title: 'Pick a month', body: 'Use the arrows to look at a past month or plan the next one. Each month keeps its own spending. When you change a category’s amount, it counts from this month on; past months keep what they had.' },
     { targets: ['g-budget-summary'], title: 'Spent so far', body: 'Everything you’ve spent this month, and what’s left of your budget. The colored bar shows how full each kind of spending is (bills, everyday, savings and so on).' },
     { targets: ['g-budget-filters'], title: 'Filter by kind', body: 'Tap a kind to see just those categories, like only your fixed bills or only everyday spending. Tap All to see everything.' },
     {

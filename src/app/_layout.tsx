@@ -4,7 +4,7 @@ import { listenForInstall } from '../lib/install';
 import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, View } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SignIn } from '../components/SignIn';
 import { useStore } from '../lib/store';
@@ -69,6 +69,30 @@ function linkResetToken() {
   return new URLSearchParams(window.location.search).get('token') || undefined;
 }
 
+/** Something went wrong while drawing a screen: a plain message and a way back, never a technical error. */
+export function ErrorBoundary({ error }: { error: Error; retry: () => Promise<void> }) {
+  useEffect(() => {
+    (globalThis as any).__appStarted = true;
+    console.error(error);
+  }, [error]);
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 28, backgroundColor: colors.bg }}>
+      <Text style={{ fontSize: 44 }}>🕊️</Text>
+      <Text style={{ fontSize: 22, fontWeight: '800', color: colors.ink, marginTop: 12, textAlign: 'center' }}>Something went wrong</Text>
+      <Text style={{ fontSize: 15, color: colors.sub, marginTop: 8, marginBottom: 22, textAlign: 'center', lineHeight: 21, maxWidth: 320 }}>Your budget is safe. Reload the app to pick up where you left off.</Text>
+      <Pressable
+        onPress={() => {
+          if (typeof window !== 'undefined' && window.location) window.location.assign('/');
+          else void reloadApp();
+        }}
+        style={{ backgroundColor: colors.brand, borderRadius: 18, paddingHorizontal: 32, height: 54, justifyContent: 'center' }}
+      >
+        <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>Reload</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const storeReady = useStore((s) => s.hydrated);
   const authReady = useAuth((s) => s.hydrated);
@@ -84,7 +108,7 @@ export default function RootLayout() {
   useEffect(() => {
     if (!resetToken || !hydrated || resetReady) return;
     (async () => {
-      if (useAuth.getState().token) await signOut().catch(() => {});
+      if (useAuth.getState().token) await signOut({ keepUnsaved: true }).catch(() => {});
       setResetReady(true);
     })();
   }, [resetToken, hydrated, resetReady]);
@@ -92,6 +116,11 @@ export default function RootLayout() {
     if (typeof window !== 'undefined') window.history.replaceState(null, '', '/');
     setResetToken(undefined);
   }
+
+  // The page's start-up error screen (postbuild-web.mjs) is only for when the app can't open at all.
+  useEffect(() => {
+    (globalThis as any).__appStarted = true;
+  }, []);
 
   // On Automatic, switch between Colorful and Dark at 7am and 7pm.
   useEffect(() => {

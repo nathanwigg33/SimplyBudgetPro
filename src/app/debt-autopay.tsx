@@ -132,7 +132,7 @@ function DebtAutopay() {
           </View>
         ) : null}
         {(!card || mode === 'fixed') && (
-          <TextInput value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.faint} style={[styles.amount, card && { marginTop: 10 }]} />
+          <TextInput value={amt} onChangeText={setAmt} keyboardType="decimal-pad" placeholder="$0.00" placeholderTextColor={colors.hint} style={[styles.amount, card && { marginTop: 10 }]} />
         )}
 
         <Text style={styles.label}>Paid from</Text>

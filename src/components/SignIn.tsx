@@ -127,7 +127,7 @@ export function SignIn({ resetToken, onResetDone }: { resetToken?: string; onRes
               value={email}
               onChangeText={setEmail}
               placeholder="you@example.com"
-              placeholderTextColor={colors.faint}
+              placeholderTextColor={colors.hint}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="email-address"
@@ -145,7 +145,7 @@ export function SignIn({ resetToken, onResetDone }: { resetToken?: string; onRes
                 value={pw}
                 onChangeText={setPw}
                 placeholder={newPw ? 'At least 8 characters' : 'Your password'}
-                placeholderTextColor={colors.faint}
+                placeholderTextColor={colors.hint}
                 secureTextEntry={!show}
                 autoCapitalize="none"
                 autoComplete={newPw ? 'new-password' : 'current-password'}
@@ -169,7 +169,7 @@ export function SignIn({ resetToken, onResetDone }: { resetToken?: string; onRes
                   value={pw2}
                   onChangeText={setPw2}
                   placeholder="Type it again"
-                  placeholderTextColor={colors.faint}
+                  placeholderTextColor={colors.hint}
                   secureTextEntry={!show}
                   autoCapitalize="none"
                   autoComplete="new-password"

@@ -122,7 +122,7 @@ export default function Welcome() {
               value={name}
               onChangeText={setName}
               placeholder="Your name"
-              placeholderTextColor={colors.faint}
+              placeholderTextColor={colors.hint}
               style={styles.bigInput}
               autoFocus
               returnKeyType="next"
@@ -141,7 +141,7 @@ export default function Welcome() {
                 value={income}
                 onChangeText={setIncome}
                 placeholder="0"
-                placeholderTextColor={colors.faint}
+                placeholderTextColor={colors.hint}
                 keyboardType="decimal-pad"
                 autoFocus
                 style={styles.moneyInput}

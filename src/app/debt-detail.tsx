@@ -24,7 +24,8 @@ function DebtDetail() {
   const saveCat = useStore((s) => s.saveCategory);
   const autopay = useStore((s) => s.recurring.find((r) => r.payDebt === key));
 
-  const debts = useMemo(() => getDebts(accounts, items, txns, transfers), [accounts, items, txns, transfers]);
+  const recurring = useStore((s) => s.recurring);
+  const debts = useMemo(() => getDebts(accounts, items, txns, transfers, recurring), [accounts, items, txns, transfers, recurring]);
   const d = debts.find((x) => x.key === key);
   const result = useMemo(() => simulate(debts.filter((x) => x.balance > 0.005), plan.strategy, plan.extra), [debts, plan.strategy, plan.extra]);
   const tl = useMemo(() => timeline(debts, result, txns, transfers), [debts, result, txns, transfers]);

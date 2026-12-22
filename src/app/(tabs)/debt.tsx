@@ -5,7 +5,7 @@ import React, { useEffect, useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
-import { Card, Tap, tap } from '../../components/ui';
+import { Card, Tap, tap, FitText } from '../../components/ui';
 import { durationLabel, getDebts, monthLabel, simulate, startAmount, timeline, ymLabel } from '../../lib/debt';
 import { fromISO, money, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
@@ -24,7 +24,7 @@ function DebtTab() {
   const setPlan = useStore((s) => s.setDebtPlan);
   const recurring = useStore((s) => s.recurring);
 
-  const all = useMemo(() => getDebts(accounts, items, txns, transfers), [accounts, items, txns, transfers]);
+  const all = useMemo(() => getDebts(accounts, items, txns, transfers, recurring), [accounts, items, txns, transfers, recurring]);
   const debts = all.filter((d) => d.balance > 0.005);
   const total = debts.reduce((a, d) => a + d.balance, 0);
 
@@ -69,9 +69,9 @@ function DebtTab() {
       <View nativeID="g-debt-summary">
       <Card style={{ marginTop: 14 }}>
         <Text style={styles.label}>You owe</Text>
-        <Text style={styles.big} adjustsFontSizeToFit numberOfLines={1}>
+        <FitText style={styles.big}>
           {money(total)}
-        </Text>
+        </FitText>
         {debts.length > 0 ? (
           <Text style={[styles.free, result.never && { color: colors.bad }]}>
             {!isFinite(tl.freeIn) ? 'Payments don’t cover the interest yet' : `🏁 Debt-free ${monthLabel(tl.freeIn)} · ${durationLabel(tl.freeIn)}`}

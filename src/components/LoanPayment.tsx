@@ -177,7 +177,7 @@ export function AutopayGuard({ guard, loanName, choice, setChoice }: { guard: Mo
   if (guard.state !== 'upcoming')
     return (
       <View style={[styles.guard, { backgroundColor: colors.warnBg }]}>
-        <Text style={[styles.guardTitle, { color: colors.warn }]}>⚠️ {m}’s {loanName} payment is already in</Text>
+        <Text style={[styles.guardTitle, { color: colors.warnInk }]}>⚠️ {m}’s {loanName} payment is already in</Text>
         <Text style={styles.guardText}>
           {guard.state === 'logged'
             ? `The automatic ${amt} payment logged on ${dayLabel(guard.date)}.`

@@ -9,7 +9,7 @@ import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { TransferRow } from '../../components/TransferList';
 import { TxnRow } from '../../components/TxnRow';
 import { useWide } from '../../lib/layout';
-import { Chip, Tap } from '../../components/ui';
+import { Chip, Tap, FitText } from '../../components/ui';
 import { activeCount, customLabel, filterActivity, Filters, Hit, KIND_LABEL, KindKey, RANGE_LABEL, RangeKey, totals } from '../../lib/activityFilter';
 import { dayLabel, fromISO, money, monthLabel, shortDate, toISO } from '../../lib/format';
 import { useStore } from '../../lib/store';
@@ -167,7 +167,7 @@ export default function Activity() {
               value={q}
               onChangeText={setQ}
               placeholder="Search name, category, amount"
-              placeholderTextColor={colors.faint}
+              placeholderTextColor={colors.hint}
               style={styles.searchInput}
               clearButtonMode="while-editing"
               accessibilityLabel="Search activity"
@@ -218,22 +218,22 @@ export default function Activity() {
           <View style={styles.totalsRow}>
             <View style={styles.totalCell}>
               <Text style={styles.totalLabel}>Out</Text>
-              <Text style={styles.totalVal} numberOfLines={1} adjustsFontSizeToFit>
+              <FitText style={styles.totalVal}>
                 {money(sum.out, { cents: true })}
-              </Text>
+              </FitText>
             </View>
             <View style={styles.totalCell}>
               <Text style={styles.totalLabel}>In</Text>
-              <Text style={[styles.totalVal, { color: colors.good }]} numberOfLines={1} adjustsFontSizeToFit>
+              <FitText style={[styles.totalVal, { color: colors.good }]}>
                 {money(sum.inn, { cents: true })}
-              </Text>
+              </FitText>
             </View>
             {sum.nMoves > 0 && (
               <View style={styles.totalCell}>
                 <Text style={styles.totalLabel}>Moved / paid</Text>
-                <Text style={[styles.totalVal, { color: colors.sub }]} numberOfLines={1} adjustsFontSizeToFit>
+                <FitText style={[styles.totalVal, { color: colors.sub }]}>
                   {money(sum.moved, { cents: true })}
-                </Text>
+                </FitText>
               </View>
             )}
           </View>
@@ -336,11 +336,11 @@ export default function Activity() {
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.miniLabel}>At least</Text>
-                <TextInput value={minS} onChangeText={setMinS} placeholder="$0" placeholderTextColor={colors.faint} keyboardType="decimal-pad" style={styles.amt} accessibilityLabel="At least amount" />
+                <TextInput value={minS} onChangeText={setMinS} placeholder="$0" placeholderTextColor={colors.hint} keyboardType="decimal-pad" style={styles.amt} accessibilityLabel="At least amount" />
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={styles.miniLabel}>At most</Text>
-                <TextInput value={maxS} onChangeText={setMaxS} placeholder="Any" placeholderTextColor={colors.faint} keyboardType="decimal-pad" style={styles.amt} accessibilityLabel="At most amount" />
+                <TextInput value={maxS} onChangeText={setMaxS} placeholder="Any" placeholderTextColor={colors.hint} keyboardType="decimal-pad" style={styles.amt} accessibilityLabel="At most amount" />
               </View>
             </View>
           </ScrollView>

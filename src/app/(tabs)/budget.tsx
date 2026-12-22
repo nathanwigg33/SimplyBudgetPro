@@ -161,7 +161,7 @@ function CatRow({ l, first, id }: { l: CatLine; first: boolean; id?: string }) {
     rc = colors.good;
   } else {
     right = `${money(l.left)} left`;
-    rc = l.status === 'near' ? colors.warn : colors.sub;
+    rc = l.status === 'near' ? colors.warnInk : colors.sub;
   }
   const barColor = l.status === 'over' ? colors.bad : l.status === 'near' ? colors.warn : m.color;
   return (

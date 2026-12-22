@@ -62,7 +62,7 @@ export function occurrences(r: Recurring, after: string | undefined, until: stri
     if (iso(y, m, 1) > until) break;
     for (const day of days) {
       const d = iso(y, m, day);
-      if (ok(d)) out.push(d);
+      if (ok(d) && out[out.length - 1] !== d) out.push(d); // the 30th and the last day can be the same day
     }
   }
   return out;
@@ -157,4 +157,25 @@ export function monthAutopay(recurring: Recurring[], debtKey: string | undefined
   if (logged) return { r, date, state: 'logged' };
   if (r.lastDone && r.lastDone >= date) return { r, date, state: 'covered' };
   return { r, date, state: 'upcoming' };
+}
+
+/**
+ * After a schedule change, how far it counts as already done, so moving a bill's day never logs
+ * a payment that was already made (or catches up on dates it never had).
+ */
+export function doneAfterChange(old: Recurring | undefined, next: Omit<Recurring, 'id'>, today = toISO(new Date())): string | undefined {
+  if (!old || old.lastDone === undefined || old.lastDone !== next.lastDone) return next.lastDone;
+  const byDay = (f: Freq) => f === 'monthly' || f === 'twiceMonthly';
+  const changed =
+    old.freq !== next.freq ||
+    (byDay(next.freq) ? (old.day ?? 1) !== (next.day ?? 1) || (next.freq === 'twiceMonthly' && (old.day2 ?? 15) !== (next.day2 ?? 15)) : old.start !== next.start);
+  if (!changed) return next.lastDone;
+  const month = today.slice(0, 7);
+  if (old.freq === 'monthly' && next.freq === 'monthly') {
+    // Once a month: if this month's is already done, the new day starts next month.
+    const [y, m] = old.lastDone.split('-').map(Number);
+    return old.lastDone.slice(0, 7) >= month ? iso(y, m - 1, 31) : old.lastDone;
+  }
+  const yesterday = addDays(today, -1);
+  return old.lastDone > yesterday ? old.lastDone : yesterday;
 }
