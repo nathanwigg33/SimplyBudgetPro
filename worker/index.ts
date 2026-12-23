@@ -3,12 +3,13 @@
  * reminders and push notifications (an hourly job works out each account's alerts).
  * Everything under /api/* lands here; every other path is the app itself (static files).
  */
-import { MailEnv, resetEmail, sendMail } from './mail';
+import { BillingEnv, BillingError, billingState, catchUp, checkoutUrl, connectStripe, endSubscription, portalUrl, stripeWebhook } from './billing';
+import { confirmEmail, MailEnv, resetEmail, sendMail } from './mail';
 import { notifyOf, runHourly } from './hourly';
-import { entitlement } from './plans';
+import { entitlement, isOwner } from './plans';
 import { saveSubscription, sendPushes, vapidKeys } from './push';
 
-interface AppEnv extends MailEnv {
+interface AppEnv extends MailEnv, BillingEnv {
   DB: D1Database;
   ASSETS: Fetcher;
   /** The app's name in emails (default "Dove Dollar"). */
@@ -23,6 +24,10 @@ const MAX_FAILED = 8; // failed sign-ins before a short lockout
 const LOCK_MINUTES = 15;
 const MAX_BODY = 8 * 1024 * 1024;
 const RESET_MINUTES = 60; // how long a "forgot password" link works
+const CONFIRM_DAYS = 7; // how long a "confirm your email" link works
+const CONFIRMS_PER_HOUR = 3;
+const SIGNUPS_PER_HOUR = 10; // new accounts from one internet connection
+const SIGNUPS_PER_DAY = 30;
 const RESETS_PER_HOUR = 3; // emails per account per hour, so nobody can flood an inbox
 
 export default {
@@ -33,7 +38,7 @@ export default {
     try {
       return cors(await route(req, env, url));
     } catch (e: any) {
-      if (e instanceof HttpError) return cors(json({ error: e.message }, e.status));
+      if (e instanceof HttpError || e instanceof BillingError) return cors(json({ error: e.message }, e.status));
       console.error(e);
       return cors(json({ error: 'Something went wrong on our end. Please try again.' }, 500));
     }
@@ -48,7 +53,7 @@ export default {
 async function route(req: Request, env: AppEnv, url: URL): Promise<Response> {
   const p = url.pathname;
   const m = req.method;
-  if (p === '/api/signup' && m === 'POST') return signup(req, env);
+  if (p === '/api/signup' && m === 'POST') return signup(req, env, url);
   if (p === '/api/login' && m === 'POST') return login(req, env);
   if (p === '/api/logout' && m === 'POST') return logout(req, env);
   if (p === '/api/me' && m === 'GET') return me(req, env);
@@ -60,6 +65,27 @@ async function route(req: Request, env: AppEnv, url: URL): Promise<Response> {
   if (p === '/api/forgot' && m === 'POST') return forgotPassword(req, env, url);
   if (p === '/api/reset' && m === 'POST') return resetPassword(req, env);
   if (p === '/api/account' && m === 'DELETE') return deleteAccount(req, env);
+  if (p === '/api/email/confirm' && m === 'GET') return confirmLink(env, url);
+  if (p === '/api/email/resend' && m === 'POST') return resendConfirm(req, env, url);
+  if (p === '/api/email/change' && m === 'POST') return changeEmail(req, env, url);
+  // Paid plans
+  if (p === '/api/stripe/webhook' && m === 'POST') return stripeWebhook(req, env);
+  if (p === '/api/billing/checkout' && m === 'POST') {
+    const u = await auth(req, env);
+    const { plan, every } = await body<{ plan: string; every: string }>(req);
+    return json({ url: await checkoutUrl(env, u.id, plan, every, url.origin) });
+  }
+  if (p === '/api/billing/portal' && m === 'POST') return json({ url: await portalUrl(env, (await auth(req, env)).id, url.origin) });
+  if (p === '/api/billing/refresh' && m === 'POST') {
+    const u = await auth(req, env);
+    await catchUp(env, u.id, (await body<{ session?: string }>(req)).session);
+    return json(await account(env, u));
+  }
+  if (p === '/api/billing/connect' && m === 'POST') {
+    const u = await auth(req, env);
+    if (!isOwner(env, u.email)) throw new HttpError(404, 'Not found');
+    return json(await connectStripe(env, url.origin));
+  }
   // Notifications
   if (p === '/api/push/key' && m === 'GET') return json({ publicKey: (await vapidKeys(env, url.origin)).publicKey });
   if (p === '/api/push/subscribe' && m === 'POST') return pushSubscribe(req, env);
@@ -73,18 +99,87 @@ async function route(req: Request, env: AppEnv, url: URL): Promise<Response> {
 
 // ---------- accounts ----------
 
-async function signup(req: Request, env: AppEnv) {
+async function signup(req: Request, env: AppEnv, url: URL) {
   const { email, password } = await body<{ email: string; password: string }>(req);
   const e = normEmail(email);
   checkPassword(password);
   const exists = await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(e).first();
   if (exists) throw new HttpError(409, 'There’s already an account with that email. Try signing in.');
+  await limitSignups(req, env);
   const salt = randomB64(16);
   const id = randomB64(12);
   const hash = await hashPassword(password, salt);
   await env.DB.prepare('INSERT INTO users (id, email, pass_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)').bind(id, e, hash, salt, Date.now()).run();
+  await sendConfirm(env, id, e, url).catch((err) => console.warn('confirm email failed', String(err)));
   const token = await newSession(env, id, req);
   return json({ token, email: e });
+}
+
+/** Stops one connection from making piles of accounts. Only a scrambled address is kept, for a day. */
+async function limitSignups(req: Request, env: AppEnv) {
+  const ip = req.headers.get('cf-connecting-ip') ?? '';
+  if (!ip || ip === '127.0.0.1' || ip === '::1') return; // testing on a computer
+  // One home gets a whole block of the newer long addresses, so those count by block.
+  const h = await sha256(`signup:${ip.includes(':') ? ip.split(':').slice(0, 4).join(':') : ip}`);
+  const now = Date.now();
+  await env.DB.prepare('DELETE FROM signups WHERE created_at < ?').bind(now - 86_400_000).run();
+  const n = await env.DB.prepare('SELECT COUNT(*) AS day, SUM(created_at > ?) AS hour FROM signups WHERE ip_hash = ?').bind(now - 3_600_000, h).first<{ day: number; hour: number | null }>();
+  if ((n?.hour ?? 0) >= SIGNUPS_PER_HOUR || (n?.day ?? 0) >= SIGNUPS_PER_DAY) throw new HttpError(429, 'Too many new accounts from this internet connection. Please try again later.');
+  await env.DB.prepare('INSERT INTO signups (ip_hash, created_at) VALUES (?, ?)').bind(h, now).run();
+}
+
+// ---------- confirming an email ----------
+
+/** Emails a link that proves the address is theirs, so "Forgot password" will reach them. */
+async function sendConfirm(env: AppEnv, userId: string, email: string, url: URL) {
+  const now = Date.now();
+  const recent = await env.DB.prepare('SELECT COUNT(*) AS n FROM email_checks WHERE user_id = ? AND created_at > ?').bind(userId, now - 3_600_000).first<{ n: number }>();
+  if ((recent?.n ?? 0) >= CONFIRMS_PER_HOUR) throw new HttpError(429, 'We’ve sent a few already. Check your spam folder, or try again in an hour.');
+  const token = randomB64(32);
+  await env.DB.prepare('INSERT INTO email_checks (token_hash, user_id, email, created_at, expires_at) VALUES (?, ?, ?, ?, ?)')
+    .bind(await sha256(token), userId, email, now, now + CONFIRM_DAYS * 86_400_000)
+    .run();
+  return sendMail(env, { to: email, ...confirmEmail(`${url.origin}/api/email/confirm?token=${encodeURIComponent(token)}`, env.APP_NAME || 'Dove Dollar') });
+}
+
+async function confirmLink(env: AppEnv, url: URL) {
+  const th = await sha256(url.searchParams.get('token') ?? '');
+  const c = await env.DB.prepare('SELECT user_id, email, expires_at FROM email_checks WHERE token_hash = ?').bind(th).first<{ user_id: string; email: string; expires_at: number }>();
+  let ok = false;
+  if (c && c.expires_at > Date.now()) {
+    // Only for the address it was sent to, in case it was changed since. Opening it twice is fine.
+    ok = (await env.DB.prepare('UPDATE users SET email_ok = 1 WHERE id = ? AND email = ?').bind(c.user_id, c.email).run()).meta.changes > 0;
+  }
+  const [emoji, title, text] = ok
+    ? ['✅', 'Email confirmed', 'You’re all set. If you ever forget your password, we can get you back in.']
+    : ['⏰', 'This link doesn’t work anymore', 'Open Dove Dollar and tap “Confirm your email” to get a new one.'];
+  return new Response(
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title} · Dove Dollar</title></head><body style="margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F4F5FA;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#14152B"><main style="text-align:center;padding:28px;max-width:360px"><div style="font-size:46px">${emoji}</div><h1 style="font-size:24px;margin:12px 0 8px">${title}</h1><p style="font-size:16px;line-height:23px;color:#6B6F86;margin:0 0 24px">${text}</p><a href="/" style="display:inline-block;background:#5B4CF0;color:#fff;text-decoration:none;font-weight:700;padding:15px 30px;border-radius:16px">Open Dove Dollar</a></main></body></html>`,
+    { status: ok ? 200 : 410, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } },
+  );
+}
+
+async function resendConfirm(req: Request, env: AppEnv, url: URL) {
+  const u = await auth(req, env);
+  const row = await env.DB.prepare('SELECT email_ok FROM users WHERE id = ?').bind(u.id).first<{ email_ok: number }>();
+  if (!row?.email_ok) await sendConfirm(env, u.id, u.email, url);
+  return json({ ok: true, emailOk: !!row?.email_ok });
+}
+
+/** Fixing a mistyped address. Only until it's confirmed, and only with the password. */
+async function changeEmail(req: Request, env: AppEnv, url: URL) {
+  const u = await auth(req, env);
+  const { email, password } = await body<{ email: string; password: string }>(req);
+  const e = normEmail(email);
+  const row = await env.DB.prepare('SELECT pass_hash, salt, email_ok FROM users WHERE id = ?').bind(u.id).first<{ pass_hash: string; salt: string; email_ok: number }>();
+  if (!row || !safeEqual(await hashPassword(String(password ?? ''), row.salt), row.pass_hash)) throw new HttpError(401, 'That password isn’t right.');
+  if (row.email_ok) throw new HttpError(400, 'Your email is already confirmed. Contact support if you need to change it.');
+  if (e !== u.email) {
+    if (await env.DB.prepare('SELECT 1 FROM users WHERE email = ?').bind(e).first()) throw new HttpError(409, 'There’s already an account with that email.');
+    await env.DB.prepare('UPDATE users SET email = ? WHERE id = ?').bind(e, u.id).run();
+  }
+  await sendConfirm(env, u.id, e, url);
+  return json({ ok: true, email: e });
 }
 
 async function login(req: Request, env: AppEnv) {
@@ -119,7 +214,15 @@ async function logout(req: Request, env: AppEnv) {
 
 async function me(req: Request, env: AppEnv) {
   const u = await auth(req, env);
-  return json({ email: u.email, plan: await entitlement(env, u.id) });
+  return json(await account(env, u));
+}
+
+/** Everything the app shows about the account: email, plan, and whether they can buy one. */
+async function account(env: AppEnv, u: { id: string; email: string }) {
+  const row = await env.DB.prepare('SELECT email_ok, stripe_sub, plan, plan_renews FROM users WHERE id = ?').bind(u.id).first<{ email_ok: number; stripe_sub: string | null; plan: string | null; plan_renews: number | null }>();
+  // Past its renewal date with no word from Stripe: ask.
+  if (row?.stripe_sub && row.plan && row.plan_renews && row.plan_renews < Date.now()) await catchUp(env, u.id);
+  return { email: u.email, emailOk: !!row?.email_ok, plan: { ...(await entitlement(env, u.id)), ...(await billingState(env, u.email)) } };
 }
 
 async function changePassword(req: Request, env: AppEnv) {
@@ -180,7 +283,7 @@ async function resetPassword(req: Request, env: AppEnv) {
   const salt = randomB64(16);
   const now = Date.now();
   await env.DB.batch([
-    env.DB.prepare('UPDATE users SET pass_hash = ?, salt = ?, failed_logins = 0, locked_until = 0 WHERE id = ?').bind(await hashPassword(password, salt), salt, r.user_id),
+    env.DB.prepare('UPDATE users SET pass_hash = ?, salt = ?, failed_logins = 0, locked_until = 0, email_ok = 1 WHERE id = ?').bind(await hashPassword(password, salt), salt, r.user_id),
     // This link, and any other unused ones, stop working.
     env.DB.prepare('UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL').bind(now, r.user_id),
     // Whoever might have had the old password is signed out everywhere.
@@ -195,7 +298,9 @@ async function deleteAccount(req: Request, env: AppEnv) {
   const { password } = await body<{ password: string }>(req);
   const row = await env.DB.prepare('SELECT pass_hash, salt FROM users WHERE id = ?').bind(u.id).first<{ pass_hash: string; salt: string }>();
   if (!row || !safeEqual(await hashPassword(String(password ?? ''), row.salt), row.pass_hash)) throw new HttpError(401, 'That password isn’t right.');
+  await endSubscription(env, u.id);
   await env.DB.batch([
+    env.DB.prepare('DELETE FROM email_checks WHERE user_id = ?').bind(u.id),
     env.DB.prepare('DELETE FROM user_data WHERE user_id = ?').bind(u.id),
     env.DB.prepare('DELETE FROM push_subs WHERE user_id = ?').bind(u.id),
     env.DB.prepare('DELETE FROM alerts WHERE user_id = ?').bind(u.id),

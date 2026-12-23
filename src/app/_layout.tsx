@@ -11,7 +11,7 @@ import { useStore } from '../lib/store';
 import { signOut, startSync, useAuth, useSync } from '../lib/sync';
 import { refreshPush } from '../lib/push';
 import { refreshBell } from '../lib/bell';
-import { installReadOnlyGuard, refreshPlan, setReadOnlyHandler } from '../lib/plan';
+import { installReadOnlyGuard, refreshPlan, setReadOnlyHandler, usePlan } from '../lib/plan';
 import { DESTINATIONS } from '../lib/nav';
 import { useWide } from '../lib/layout';
 import { reloadApp } from '../lib/scheme';
@@ -20,7 +20,7 @@ import { colors, isDark, isNight, schemePref } from '../lib/theme';
 const TAB_PATHS = new Set(DESTINATIONS.map((d) => d.path));
 
 /** Screens that slide up on a phone and open as a centered window on a computer. */
-const MODALS = new Set(['add', 'category', 'account', 'asset', 'security', 'transfer', 'recurring', 'recurring-edit', 'recurring-confirm', 'debt-edit', 'debt-detail', 'debt-plan', 'debt-autopay', 'contrib', 'more', 'goal', 'goal-edit', 'goal-move', 'notifications', 'alerts', 'plans', 'install']);
+const MODALS = new Set(['add', 'category', 'account', 'asset', 'security', 'transfer', 'recurring', 'recurring-edit', 'recurring-confirm', 'debt-edit', 'debt-detail', 'debt-plan', 'debt-autopay', 'contrib', 'more', 'goal', 'goal-edit', 'goal-move', 'notifications', 'alerts', 'plans', 'install', 'confirm-email']);
 
 /** Computer: a pop-up screen as a window over the dimmed page (click outside to close). */
 // Open pop-up windows, newest last: Esc closes only the top one.
@@ -155,7 +155,7 @@ export default function RootLayout() {
     }
   }, [hydrated, token]);
   useEffect(() => {
-    const sub = AppState.addEventListener('change', (st) => st === 'active' && useAuth.getState().token && void refreshBell());
+    const sub = AppState.addEventListener('change', (st) => st === 'active' && useAuth.getState().token && (void refreshBell(), void refreshPlan(usePlan.getState().emailOk === false)));
     return () => sub.remove();
   }, []);
 
@@ -220,6 +220,7 @@ export default function RootLayout() {
           <Stack.Screen name="alerts" options={modal} />
           <Stack.Screen name="plans" options={modal} />
           <Stack.Screen name="install" options={modal} />
+          <Stack.Screen name="confirm-email" options={modal} />
         </Stack>
       )}
       {hydrated && token && synced && !resetToken ? <Tour /> : null}

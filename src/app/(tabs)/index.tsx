@@ -8,7 +8,7 @@ import { MonthSwitcher } from '../../components/MonthSwitcher';
 import { TxnRow } from '../../components/TxnRow';
 import { DebtDueList } from '../../components/DebtDue';
 import { FinishSetup } from '../../components/FinishSetup';
-import { PlanBanner } from '../../components/PlanBanner';
+import { EmailBanner, PlanBanner } from '../../components/PlanBanner';
 import { InstallCard } from '../../components/InstallCard';
 import { useIsPro } from '../../lib/plan';
 import { useWide } from '../../lib/layout';
@@ -127,6 +127,7 @@ export default function Home() {
       </View>
 
       <PlanBanner />
+      <EmailBanner />
       <InstallCard />
       <FinishSetup />
     </>

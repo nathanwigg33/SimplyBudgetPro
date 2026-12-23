@@ -4,7 +4,7 @@
  */
 import { computeAlerts, impliedKeys, localNow, NOTIFY_DEFAULTS, WAKING, type Alert } from '../src/lib/alerts';
 import type { NotifyPrefs } from '../src/lib/types';
-import { decide, isOwner, type PlanRow, plansLive } from './plans';
+import { decide, isOwner, liveFor, type PlanRow, plansLive } from './plans';
 import { sendPushes } from './push';
 
 interface HourlyEnv {
@@ -51,7 +51,7 @@ export async function runHourly(env: HourlyEnv, read: (data: ArrayBuffer | numbe
   const hours = new Map<string, number>(); // time zone → hour there now
   const due: string[] = [];
   for (const u of people) {
-    const e = decide(u, live, isOwner(env, u.email), t);
+    const e = decide(u, liveFor(env, u.email, live), isOwner(env, u.email), t);
     if (e.startTrial) {
       trials.push(u.id);
       trialEnds = e.startTrial;

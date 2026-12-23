@@ -38,7 +38,7 @@ export default function Security() {
     if (!delPw) return setDelMsg('Enter your password to confirm.');
     confirmAction(
       'Delete your account?',
-      'This permanently deletes your account and your budget on every device. It can’t be undone.',
+      'This permanently deletes your account and your budget on every device, and cancels your plan if you have one. It can’t be undone.',
       'Delete forever',
       async () => {
         try {

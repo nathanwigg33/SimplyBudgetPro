@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PRICES, useEffectivePlan, useIsPro } from '../lib/plan';
+import { useEffectivePlan, useIsPro } from '../lib/plan';
+import { PRICES } from '../lib/prices';
 import { colors } from '../lib/theme';
 import { Icon } from './Icon';
 import { Tap } from './ui';
@@ -52,7 +53,7 @@ export function ProLock({ feature, modal }: { feature: string; modal?: boolean }
         ))}
       </View>
       <Tap onPress={() => router.push('/plans')} style={styles.primary}>
-        <Text style={styles.primaryText}>{plan.level === 'none' ? 'Choose a plan' : `Upgrade to Pro · $${PRICES.pro}/mo`}</Text>
+        <Text style={styles.primaryText}>{plan.level === 'none' ? 'Choose a plan' : `Upgrade to Pro · $${PRICES.pro.month}/mo`}</Text>
       </Tap>
       <Text style={styles.note}>{plan.level === 'basic' ? 'You’re on Basic. Your data is safe and waiting if you upgrade.' : 'Your data is safe. Pick a plan to keep going.'}</Text>
     </ScrollView>

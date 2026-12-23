@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from '../../components/Icon';
 import { Card, confirmAction, SectionTitle, Tap } from '../../components/ui';
 import { copyBackup, parseBackup, pickBackupFile, readClipboard, saveBackupFile } from '../../lib/backup';
-import { APP_NAME, LEGAL, openLink } from '../../lib/brand';
+import { APP_NAME, emailSupport, LEGAL, openLink, SUPPORT_EMAIL } from '../../lib/brand';
 import { isInstalled } from '../../lib/install';
 import { startTour } from '../../lib/tour';
 import { money } from '../../lib/format';
@@ -23,12 +23,12 @@ export default function Settings() {
   const planText = plan.preview
     ? `Previewing ${planRaw.preview === 'none' ? 'trial ended' : planRaw.preview}`
     : plan.level === 'none'
-      ? 'Free trial ended · view only'
+      ? `${planRaw.ended ? 'Plan' : 'Free trial'} ended · view only`
       : plan.trial
         ? `Pro free trial · ${trialDaysLeft(plan.trialEndsAt)} days left`
         : planRaw.reason === 'paid'
-          ? plan.level === 'pro' ? 'Pro' : 'Basic'
-          : 'Pro · free during early access';
+          ? `${plan.level === 'pro' ? 'Pro' : 'Basic'}${planRaw.billing ? (planRaw.billing.issue ? ' · payment problem' : planRaw.billing.canceled ? ' · canceled' : planRaw.billing.every === 'year' ? ' · yearly' : ' · monthly') : ''} · manage or cancel`
+          : planRaw.reason === 'comp' ? 'Pro · free' : planRaw.reason === 'owner' ? 'Pro · owner' : 'Pro · free during early access';
   const insets = useSafeAreaInsets();
   const name = useStore((s) => s.name);
   const setName = useStore((s) => s.setName);
@@ -401,6 +401,18 @@ export default function Settings() {
             <Text style={[styles.rowTitle, { color: colors.bad }]}>Erase & start over</Text>
             <Text style={styles.rowSub}>Clears your budget everywhere and runs setup again</Text>
           </View>
+        </Tap>
+      </Card>
+
+      <SectionTitle>Help</SectionTitle>
+      <Card style={{ paddingVertical: 4 }}>
+        <Tap style={styles.row} onPress={emailSupport}>
+          <Text style={{ fontSize: 22, width: 34 }}>💬</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle}>Contact support</Text>
+            <Text style={styles.rowSub}>Questions or problems? Email {SUPPORT_EMAIL}</Text>
+          </View>
+          <Icon name="chevron" size={16} color={colors.faint} />
         </Tap>
       </Card>
 

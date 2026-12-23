@@ -6,13 +6,13 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { api } from './api';
+import type { Every, PlanName } from './prices';
 import { useStore } from './store';
 import { useAuth } from './sync';
 
 export type Level = 'pro' | 'basic' | 'none';
 export type Preview = 'pro' | 'trial' | 'basic' | 'none' | null;
 
-export const PRICES = { basic: 0.99, pro: 3.99 } as const;
 export const TRIAL_DAYS = 7;
 
 interface PlanState {
@@ -21,6 +21,16 @@ interface PlanState {
   trialEndsAt?: number;
   live: boolean;
   owner: boolean;
+  /** The paid plan, if there is one. */
+  billing?: { plan: PlanName; every: Every; renews: number | null; canceled: boolean; issue: boolean; test: boolean };
+  /** Had a paid plan that ended. */
+  ended?: boolean;
+  /** Can this account buy a plan right now? */
+  canBuy?: boolean;
+  /** Owner only: is Stripe set up? */
+  stripe?: 'no-key' | 'not-connected' | 'test' | 'live';
+  /** False until they open the link we emailed (unknown until the server says). */
+  emailOk?: boolean;
   /** Owner only: see the app as another plan. */
   preview: Preview;
   checkedAt: number;
@@ -56,17 +66,32 @@ export function trialDaysLeft(ends?: number) {
   return Math.max(0, Math.ceil((ends - Date.now()) / 86_400_000));
 }
 
+type Account = { emailOk?: boolean; plan?: Omit<PlanState, 'preview' | 'checkedAt' | 'emailOk'> };
+function save(r: Account) {
+  if (!r.plan) return;
+  const { level, reason, trialEndsAt, live, owner, billing, ended, canBuy, stripe } = r.plan;
+  usePlan.setState((s) => ({ level, reason, trialEndsAt, live, owner, billing, ended, canBuy, stripe, emailOk: r.emailOk, preview: owner ? s.preview : null, checkedAt: Date.now() }));
+}
+
+/** Just back from Stripe's page: have the server check with Stripe now. False if it couldn't be reached. */
+export async function refreshBilling(session?: string) {
+  const t = useAuth.getState().token;
+  if (!t) return false;
+  try {
+    save(await api<Account>('/api/billing/refresh', { method: 'POST', token: t, body: { session } }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Ask the server what this account has. */
 export async function refreshPlan(force = false) {
   const t = useAuth.getState().token;
   if (!t) return;
   if (!force && Date.now() - usePlan.getState().checkedAt < 5 * 60_000) return;
   try {
-    const r = await api<{ plan?: Omit<PlanState, 'preview' | 'checkedAt'> }>('/api/me', { token: t });
-    if (r.plan) {
-      const { level, reason, trialEndsAt, live, owner } = r.plan;
-      usePlan.setState((s) => ({ level, reason, trialEndsAt, live, owner, preview: owner ? s.preview : null, checkedAt: Date.now() }));
-    }
+    save(await api<Account>('/api/me', { token: t }));
   } catch {
     // offline: keep what we knew
   }

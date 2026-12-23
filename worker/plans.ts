@@ -14,6 +14,10 @@ export interface Entitlement {
   trialEndsAt?: number;
   live: boolean;
   owner: boolean;
+  /** The paid plan, if there is one. */
+  billing?: { plan: string; every: string; renews: number | null; canceled: boolean; issue: boolean; test: boolean };
+  /** Had a paid plan that ended (so it isn't "your trial ended"). */
+  ended?: boolean;
 }
 
 export const TRIAL_DAYS = 7;
@@ -32,12 +36,27 @@ export interface PlanRow {
   plan_until: number | null;
   trial_ends_at: number | null;
   comp: number | null;
+  plan_every?: string | null;
+  plan_renews?: number | null;
+  plan_cancel?: number | null;
+  plan_issue?: number | null;
+  stripe_sub?: string | null;
+  stripe_live?: number | null;
+  email_ok?: number | null;
 }
 
 export function isOwner(env: PlanEnv, email: string) {
   const list = (env.OWNER_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
   return (list.length ? list : DEFAULT_OWNERS).includes(email.toLowerCase());
 }
+
+/** The owner, or one of their practice accounts (you+anything@gmail.com). */
+export function isOwnerTest(env: PlanEnv, email: string) {
+  return isOwner(env, email) || isOwner(env, email.replace(/\+[^@]*@/, '@'));
+}
+
+/** Have plans started for this account? The owner's practice accounts act as if they have, so everything can be tried first. */
+export const liveFor = (env: PlanEnv, email: string, live: boolean) => live || (isOwnerTest(env, email) && !isOwner(env, email));
 
 export async function plansLive(env: PlanEnv) {
   const r = await env.DB.prepare("SELECT v FROM app_config WHERE k = 'plans_live'").first<{ v: string }>();
@@ -60,12 +79,16 @@ export function decide(row: PlanRow, live: boolean, owner: boolean, now: number)
 }
 
 export async function entitlement(env: PlanEnv, userId: string, now = Date.now(), live?: boolean): Promise<Entitlement> {
-  const row = await env.DB.prepare('SELECT id, email, plan, plan_until, trial_ends_at, comp FROM users WHERE id = ?').bind(userId).first<PlanRow>();
+  const row = await env.DB.prepare('SELECT id, email, plan, plan_until, trial_ends_at, comp, plan_every, plan_renews, plan_cancel, plan_issue, stripe_sub, stripe_live FROM users WHERE id = ?').bind(userId).first<PlanRow>();
   if (!row) return { level: 'none', reason: 'expired', live: true, owner: false };
-  const e = decide(row, live ?? (await plansLive(env)), isOwner(env, row.email), now);
+  const e = decide(row, liveFor(env, row.email, live ?? (await plansLive(env))), isOwner(env, row.email), now);
   if (e.startTrial) {
     await env.DB.prepare('UPDATE users SET trial_ends_at = ? WHERE id = ? AND trial_ends_at IS NULL').bind(e.startTrial, userId).run();
   }
   const { startTrial: _s, ...out } = e;
+  const paying = !!row.plan && (!row.plan_until || row.plan_until > now);
+  if (paying && row.stripe_sub)
+    out.billing = { plan: row.plan!, every: row.plan_every ?? 'month', renews: row.plan_renews ?? null, canceled: !!row.plan_cancel, issue: !!row.plan_issue, test: !row.stripe_live };
+  if (!paying && row.stripe_sub) out.ended = true;
   return out;
 }
