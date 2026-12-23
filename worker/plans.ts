@@ -69,6 +69,8 @@ export function decide(row: PlanRow, live: boolean, owner: boolean, now: number)
   if (owner) return { ...base, level: 'pro', reason: 'owner' };
   if (!live) return { ...base, level: 'pro', reason: 'beta' };
   if (row.comp) return { ...base, level: 'pro', reason: 'comp' };
+  // Picked a plan during the trial: the trial (with everything unlocked) finishes first.
+  if (row.plan && row.stripe_sub && row.trial_ends_at && row.trial_ends_at > now) return { ...base, level: 'pro', reason: 'trial', trialEndsAt: row.trial_ends_at };
   if ((row.plan === 'pro' || row.plan === 'basic') && (!row.plan_until || row.plan_until > now)) return { ...base, level: row.plan, reason: 'paid' };
   if (!row.trial_ends_at) {
     const ends = now + TRIAL_DAYS * 86_400_000;

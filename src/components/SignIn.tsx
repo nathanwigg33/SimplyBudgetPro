@@ -8,6 +8,9 @@ import { requestPasswordReset, resetPassword, signIn } from '../lib/sync';
 import { colors } from '../lib/theme';
 import { Tap, tap } from './ui';
 
+/** The website's "Start free trial" buttons open the app at /?start. */
+const cameToStart = () => Platform.OS === 'web' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('start');
+
 /**
  * Shown whenever nobody is signed in. Also handles "Forgot password?" (email a link) and the
  * link itself (resetToken: choose a new password).
@@ -15,7 +18,7 @@ import { Tap, tap } from './ui';
 export function SignIn({ resetToken, onResetDone }: { resetToken?: string; onResetDone?: () => void } = {}) {
   const insets = useSafeAreaInsets();
   const hasLocal = useStore((s) => s.onboarded && s.txns.length > 0);
-  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'reset'>(resetToken ? 'reset' : hasLocal ? 'signup' : 'login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'reset'>(resetToken ? 'reset' : hasLocal || cameToStart() ? 'signup' : 'login');
   const [sent, setSent] = useState(false);
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
@@ -77,7 +80,7 @@ export function SignIn({ resetToken, onResetDone }: { resetToken?: string; onRes
     : forgot
       ? 'Forgot your password? We’ll email you a link to choose a new one.'
       : signup
-        ? 'Create your account. Your budget syncs to every device you sign in on.'
+        ? 'Create your account. Pro is free for 7 days, no card needed.'
         : 'Welcome back. Sign in to pick up where you left off.';
 
   return (

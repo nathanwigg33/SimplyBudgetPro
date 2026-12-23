@@ -19,7 +19,7 @@ export function PlanBanner() {
       </Tap>
     );
   }
-  if (p.trial) {
+  if (p.trial && (p.preview || !billing)) {
     const d = trialDaysLeft(p.trialEndsAt);
     return (
       <Tap onPress={() => router.push('/plans')} style={styles.box}>

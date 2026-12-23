@@ -36,7 +36,7 @@ export default function Plans() {
       if (!on) return;
       setBusy('');
       const b = usePlan.getState().billing;
-      if (paid) setMsg(b ? { ok: true, text: `🎉 You’re all set! ${NAMES[b.plan]} is ready on all your devices.` } : { ok: false, text: ok ? 'Thanks! Your payment is still going through. Your plan will turn on by itself in a few minutes.' : 'Thanks! We couldn’t check your plan just now. It’ll turn on by itself once you’re back online.' });
+      if (paid) setMsg(b ? { ok: true, text: usePlan.getState().reason === 'trial' && b.renews ? `🎉 You’re all set! Your free trial continues, and ${NAMES[b.plan]} starts ${day(b.renews)}.` : `🎉 You’re all set! ${NAMES[b.plan]} is ready on all your devices.` } : { ok: false, text: ok ? 'Thanks! Your payment is still going through. Your plan will turn on by itself in a few minutes.' : 'Thanks! We couldn’t check your plan just now. It’ll turn on by itself once you’re back online.' });
       router.setParams({ paid: undefined, back: undefined });
     });
     return () => {
@@ -79,7 +79,14 @@ export default function Plans() {
   const status = eff.preview
     ? { title: `Previewing: ${s.preview === 'none' ? 'trial ended' : s.preview === 'trial' ? 'Pro trial' : s.preview === 'basic' ? 'Basic' : 'Pro'}`, sub: 'Only you see this. Your real account is unchanged.' }
     : s.reason === 'trial'
-      ? { title: `Pro free trial · ${days} day${days === 1 ? '' : 's'} left`, sub: 'Everything is unlocked. When your trial ends, nothing is charged unless you’ve picked a plan.' }
+      ? {
+          title: `Pro free trial · ${days} day${days === 1 ? '' : 's'} left`,
+          sub: !bill
+            ? 'Everything is unlocked. When your trial ends, nothing is charged unless you’ve picked a plan.'
+            : bill.canceled
+              ? 'Everything is unlocked until your trial ends.'
+              : `Everything is unlocked until then. ${NAMES[bill.plan]} starts when your trial ends.`,
+        }
       : s.reason === 'expired'
         ? { title: s.ended ? 'Your plan has ended' : 'Your free trial has ended', sub: 'Your budget is safe and you can still see it. Choose a plan to keep adding and changing things.' }
         : s.reason === 'paid'
@@ -96,7 +103,7 @@ export default function Plans() {
     const mine = current === p && !eff.preview;
     const label = busy === p ? '' : bill ? (mine ? 'Your plan' : `Switch to ${NAMES[p]}`) : mine && !s.canBuy ? 'Your plan' : s.canBuy && !free ? `Choose ${NAMES[p]}` : `Choose ${NAMES[p]} · coming soon`;
     const can = bill ? !mine : !!s.canBuy && !free;
-    return <PlanCard name={NAMES[p]} plan={p} every={bill && mine ? bill.every : every} blurb={blurb} items={items} active={mine} popular={p === 'pro'} label={label} onPress={can ? () => (bill ? manage() : choose(p)) : undefined} hideButton={free} />;
+    return <PlanCard name={NAMES[p]} plan={p} every={bill && mine ? bill.every : every} blurb={blurb} items={items} active={mine} upcoming={!!bill && s.reason === 'trial'} popular={p === 'pro'} label={label} onPress={can ? () => (bill ? manage() : choose(p)) : undefined} hideButton={free} />;
   };
 
   return (
@@ -132,8 +139,12 @@ export default function Plans() {
                 ? 'Your last payment didn’t go through. Update your card to keep your plan.'
                 : bill.renews
                   ? bill.canceled
-                    ? `Canceled. You have it until ${day(bill.renews)}, and you won’t be charged again.`
-                    : `Renews ${day(bill.renews)}.`
+                    ? s.reason === 'trial'
+                      ? 'Canceled. You won’t be charged.'
+                      : `Canceled. You have it until ${day(bill.renews)}, and you won’t be charged again.`
+                    : s.reason === 'trial'
+                      ? `First payment ${day(bill.renews)}. Cancel before then and you won’t be charged.`
+                      : `Renews ${day(bill.renews)}.`
                   : ''}
             </Text>
             <Tap onPress={manage} style={styles.manage} accessibilityLabel="Manage or cancel plan">
@@ -159,7 +170,7 @@ export default function Plans() {
         {free ? null : (
           <Text style={styles.foot}>
             {s.canBuy || bill
-              ? `Plans renew automatically every month or year until you cancel. Cancel anytime here and keep your plan for the time you’ve paid for. ${s.reason === 'trial' ? 'If you choose a plan during your trial, it starts and is charged that day. ' : ''}Tax may be added where it applies. Payments are handled by Stripe and Link; we never see your card.`
+              ? `Plans renew automatically every month or year until you cancel. Cancel anytime here and keep your plan for the time you’ve paid for. ${s.reason === 'trial' ? 'If you choose a plan during your trial, your first payment is when the trial ends. ' : ''}Tax may be added where it applies. Payments are handled by Stripe and Link; we never see your card.`
               : 'Payments are coming soon. Cancel anytime once they’re live.'}
           </Text>
         )}
@@ -212,13 +223,13 @@ export default function Plans() {
   );
 }
 
-function PlanCard({ name, plan, every, blurb, items, active, popular, label, onPress, hideButton }: { name: string; plan: PlanName; every: Every; blurb: string; items: string[]; active?: boolean; popular?: boolean; label: string; onPress?: () => void; hideButton?: boolean }) {
+function PlanCard({ name, plan, every, blurb, items, active, upcoming, popular, label, onPress, hideButton }: { name: string; plan: PlanName; every: Every; blurb: string; items: string[]; active?: boolean; upcoming?: boolean; popular?: boolean; label: string; onPress?: () => void; hideButton?: boolean }) {
   const price = PRICES[plan][every];
   return (
     <View style={[styles.card, popular && { borderColor: colors.brand }]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <Text style={styles.name}>{name}</Text>
-        {active ? <Text style={styles.current}>Current plan</Text> : popular ? <Text style={styles.popular}>Everything included</Text> : null}
+        {active ? <Text style={styles.current}>{upcoming ? 'Starts after trial' : 'Current plan'}</Text> : popular ? <Text style={styles.popular}>Everything included</Text> : null}
       </View>
       <Text style={styles.price}>
         ${price}
